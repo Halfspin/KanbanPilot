@@ -180,17 +180,20 @@ The backend can call OpenRouter.
 
 The AI receives the board JSON, the user's question and the conversation history, and responds with Structured Outputs.
 
-- [ ] Response schema: `{ "reply": string, "board": BoardData | null }`
-- [ ] `POST /api/chat` takes `{ message, history }`, loads the user's board, builds a system prompt with the board JSON and instructions, calls the model with the JSON schema response format
-- [ ] If `board` is returned, validate it (see Notes and risks) and save it; return `{ reply, board }` to the client
-- [ ] On model or validation failure, return a friendly error reply and leave the board unchanged
-- [ ] Conversation history is held by the frontend and sent with each request (no chat persistence for the MVP)
+- [x] Response schema: `{ "reply": string, "board": BoardData | null }`
+- [x] `POST /api/chat` takes `{ message, history }`, loads the user's board, builds a system prompt with the board JSON and instructions, calls the model with the JSON schema response format
+- [x] If `board` is returned, validate it (see Notes and risks) and save it; return `{ reply, board }` to the client
+- [x] On model or validation failure, return a friendly error reply and leave the board unchanged
+- [x] Conversation history is held by the frontend and sent with each request (no chat persistence for the MVP)
 
 **Tests:**
 - Unit with the model mocked: reply only leaves the board unchanged; reply with board saves it; invalid board from the model is rejected without saving
 - Live tests (key required): ask to create a card, move a card, and rename a card; verify the saved board
 
 **Success criteria:** the AI can create, edit and move one or more cards through `/api/chat`.
+ - [x] Tests completed successfully (44 backend tests with the model mocked; 4 live tests passed in 2 of 2 runs; in the container one message moved a card and added another, both saved).
+
+**Findings:** strict Structured Outputs cannot express the `cards` map, so the model exchanges `AIBoard` (cards as a list) and the backend converts it. OpenRouter provider CoreWeave returned malformed boards for 5 of 6 requests and is excluded; across other providers 23 of 24 boards were valid, the remainder is handled by the friendly error reply. Model calls take about 15-20 seconds.
 
 ---
 

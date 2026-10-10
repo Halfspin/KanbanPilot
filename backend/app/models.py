@@ -27,3 +27,26 @@ class BoardData(BaseModel):
         if any(key != card.id for key, card in self.cards.items()):
             raise ValueError("Card keys must match card ids")
         return self
+
+
+class AIBoard(BaseModel):
+    """BoardData with cards as a list: strict structured outputs do not allow maps."""
+
+    columns: list[Column]
+    cards: list[Card]
+
+    @classmethod
+    def from_board(cls, board: BoardData) -> "AIBoard":
+        data = board.model_dump()
+        return cls(columns=data["columns"], cards=list(data["cards"].values()))
+
+    def to_board(self) -> BoardData:
+        if len({card.id for card in self.cards}) != len(self.cards):
+            raise ValueError("Card ids must be unique")
+        data = self.model_dump()
+        return BoardData(columns=data["columns"], cards={card["id"]: card for card in data["cards"]})
+
+
+class ChatResult(BaseModel):
+    reply: str
+    board: AIBoard | None
