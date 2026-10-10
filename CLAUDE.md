@@ -8,7 +8,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Current state
 
-Parts 2 and 3 are done: the multi-stage `Dockerfile` builds the Next.js static export and FastAPI serves it at `/` alongside `/api/health`; start/stop scripts run the container. Cards can be added, edited, deleted and dragged; board state is still in memory only (no login or persistence yet). The project root `.env` holds `OPENROUTER_API_KEY`.
+Parts 2 to 4 are done: the multi-stage `Dockerfile` builds the Next.js static export and FastAPI serves it at `/` alongside `/api/health`; start/stop scripts run the container. Cards can be added, edited, deleted and dragged. Sign-in (hardcoded `user` / `password`) uses a backend session cookie; the board state is still in memory only (no persistence yet). The project root `.env` holds `OPENROUTER_API_KEY`.
 
 ## Backend and container commands
 
@@ -31,7 +31,7 @@ npm run lint
 npm run test:unit                   # Vitest (jsdom), src/**/*.test.ts(x)
 npx vitest run src/lib/kanban.test.ts   # single unit test file
 npx vitest run -t "test name"           # single test by name
-npm run test:e2e                    # Playwright (tests/), auto-starts dev server on 127.0.0.1:3000
+npm run test:e2e                    # Playwright (tests/), auto-starts backend on :8001 and dev server on :3000
 E2E_BASE_URL=http://localhost:8080 npm run test:e2e   # e2e against the running container instead
 npx playwright test -g "test name"      # single e2e test
 npm run test:all
@@ -40,7 +40,7 @@ npm run test:all
 ## Frontend architecture
 
 - Next.js 16 App Router, React 19, Tailwind 4, `@dnd-kit` for drag and drop. `@/` maps to `frontend/src/`.
-- `src/app/page.tsx` renders only `KanbanBoard`, a client component that owns all board state in `useState`, initialized from `initialData`. There is no persistence or API call yet; Part 7 of the plan replaces this with backend calls.
+- `src/app/page.tsx` checks `/api/me` and renders `LoginForm` or `KanbanBoard`; `src/lib/api.ts` holds the fetch helpers. `KanbanBoard` is a client component that owns all board state in `useState`, initialized from `initialData`. The board is not persisted yet; Part 7 of the plan replaces this with backend calls.
 - `src/lib/kanban.ts` defines the board data model, which the backend API, database schema and AI structured outputs should align with:
   - `BoardData = { columns: Column[]; cards: Record<string, Card> }`
   - `Column = { id, title, cardIds: string[] }` (column order and card order live in arrays; cards are a lookup map)

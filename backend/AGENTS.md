@@ -2,7 +2,7 @@
 
 FastAPI app managed with uv (Python 3.13).
 
-- `app/main.py` - FastAPI app. API routes live under `/api`; the static site is mounted at `/` from `STATIC_DIR` (default `static`, filled with the Next.js export in Docker). Routes must be registered before the static mount. The directory may be missing locally, so the API runs without a frontend build.
+- `app/main.py` - FastAPI app. API routes live under `/api`: `GET /api/health`, `POST /api/login` (hardcoded `user` / `password`, 401 otherwise), `POST /api/logout`, `GET /api/me` (401 when signed out). Sessions use Starlette `SessionMiddleware` (signed `session` cookie, needs `itsdangerous`) keyed by `SESSION_SECRET` (env var, with a local default); the static site is mounted at `/` from `STATIC_DIR` (default `static`, filled with the Next.js export in Docker). Routes must be registered before the static mount. The directory may be missing locally, so the API runs without a frontend build.
 - `tests/` - pytest tests using FastAPI's `TestClient` (needs `httpx2`). `conftest.py` points `STATIC_DIR` at a temporary stub `index.html`.
 
 ## Commands (run in `backend/`)

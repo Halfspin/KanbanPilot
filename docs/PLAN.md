@@ -73,9 +73,9 @@ Build the frontend statically and serve it at `/`.
 
 Require login with `user` / `password` to see the board; allow logout.
 
-- [ ] Backend: `SessionMiddleware` with a secret (from env, with a default for local use); `POST /api/login`, `POST /api/logout`, `GET /api/me` (401 when not signed in)
-- [ ] Frontend: on load call `/api/me`; show a login form if 401, otherwise the board; logout button in the header
-- [ ] Login error message on wrong credentials
+- [x] Backend: `SessionMiddleware` with a secret (from env, with a default for local use); `POST /api/login`, `POST /api/logout`, `GET /api/me` (401 when not signed in)
+- [x] Frontend: on load call `/api/me`; show a login form if 401, otherwise the board; logout button in the header
+- [x] Login error message on wrong credentials
 
 **Tests:**
 - [ ]  Backend: login success sets cookie, wrong credentials return 401, `/api/me` before and after login, logout clears session
