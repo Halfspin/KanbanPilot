@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 @AGENTS.md
 
-`AGENTS.md` (imported above) is the source of truth for requirements, technical decisions, color scheme and coding standards. `docs/PLAN.md` holds the 10-part build plan; read it and work through the parts in order, getting user sign-off where the plan requires it (Part 1 plan, Part 5 database schema). Subdirectory `AGENTS.md` files (`frontend/`, `backend/`, `scripts/`) describe each area and should be kept up to date as those areas are built.
+`AGENTS.md` (imported above) is the source of truth for requirements, technical decisions, color scheme and coding standards. `docs/PLAN.md` holds the 10-part build plan (all parts done) and `docs/FUTUREWORK.md` lists known limitations and ideas; read it and work through the parts in order, getting user sign-off where the plan requires it (Part 1 plan, Part 5 database schema). Subdirectory `AGENTS.md` files (`frontend/`, `backend/`, `scripts/`) describe each area and should be kept up to date as those areas are built.
 
 ## Current state
 
