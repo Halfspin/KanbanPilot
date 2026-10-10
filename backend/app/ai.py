@@ -8,7 +8,7 @@ BASE_URL = "https://openrouter.ai/api/v1"
 MODEL = "openai/gpt-oss-120b"
 
 SYSTEM_PROMPT = """You are the assistant in Kanban Pilot, a project management app with one Kanban board.
-Help the user manage the board and answer questions about it. Keep replies short and plain.
+Help the user manage the board and answer questions about it. Keep replies short and plain, and never use emojis.
 
 Respond with JSON matching the schema:
 - "reply": your message to the user.

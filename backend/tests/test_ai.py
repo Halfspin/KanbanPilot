@@ -57,6 +57,7 @@ def test_chat_sends_board_history_and_message(monkeypatch):
     system, *rest = call["messages"]
     assert system["role"] == "system"
     assert seed_ai_board().model_dump_json() in system["content"]
+    assert "never use emojis" in system["content"]
     assert rest == [*history, {"role": "user", "content": "What is on the board?"}]
 
 

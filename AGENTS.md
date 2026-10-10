@@ -44,8 +44,12 @@ A working MVP of the frontend has been built and is already in frontend. This is
 
 1. Use latest versions of libraries and idiomatic approaches as of today
 2. Keep it simple - NEVER over-engineer, ALWAYS simplify, NO unnecessary defensive programming. No extra features - focus on simplicity.
-3. Be concise. Keep README minimal. IMPORTANT: no emojis anywhere except README.md
-4. When hitting issues, always identify root cause before trying a fix. Do not guess. Prove with evidence, then fix the root cause.
+3. Be concise. Keep README minimal.
+4. IMPORTANT emoji and image rules:
+   - Allowed: emojis and images in the UI (user-facing text and links, which live in the frontend `.tsx` files), and in README.md.
+   - Not allowed: emojis anywhere else in code (identifiers, comments, logs), in code documentation (docs/, AGENTS.md files, CLAUDE.md, commit messages) or in AI answers (the in-app assistant's replies).
+   - Enforced by `backend/tests/test_no_emojis.py`, which fails if a repository file outside those places contains an emoji.
+5. When hitting issues, always identify root cause before trying a fix. Do not guess. Prove with evidence, then fix the root cause.
 
 ## Working documentation
 
