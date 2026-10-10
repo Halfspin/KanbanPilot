@@ -174,3 +174,8 @@ cython_debug/
 
 .DS_Store
 
+
+# App data and test output
+data/
+frontend/test-results/
+frontend/playwright-report/

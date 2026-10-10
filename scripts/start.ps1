@@ -1,0 +1,8 @@
+Set-Location (Join-Path $PSScriptRoot "..")
+$port = if ($env:PORT) { $env:PORT } else { "8000" }
+docker build -t pm-app .
+if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+docker rm -f pm-app 2>$null | Out-Null
+docker run -d --name pm-app -p "${port}:8000" --env-file .env pm-app
+if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+Write-Host "Running at http://localhost:$port"
