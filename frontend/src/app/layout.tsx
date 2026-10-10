@@ -13,7 +13,7 @@ const bodyFont = Manrope({
 });
 
 export const metadata: Metadata = {
-  title: "Kanban Studio",
+  title: "Kanban Pilot",
   description: "A focused, single-board kanban workspace.",
 };
 

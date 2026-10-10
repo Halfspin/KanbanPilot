@@ -14,4 +14,4 @@ def test_health():
 def test_index_served():
     response = client.get("/")
     assert response.status_code == 200
-    assert "Kanban Studio" in response.text
+    assert "Kanban Pilot" in response.text
