@@ -6,7 +6,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 from starlette.middleware.sessions import SessionMiddleware
 
-from app import db
+from app import ai, db
 from app.models import BoardData
 
 STATIC_DIR = os.environ.get("STATIC_DIR", "static")
@@ -75,4 +75,10 @@ def put_board(board: BoardData, user_id: int = Depends(current_user_id)) -> Boar
     return board
 
 
-app.mount("/", StaticFiles(directory=STATIC_DIR, html=True, check_dir=False), name="static")
+@app.post("/api/ai/test")
+def ai_test(user_id: int = Depends(current_user_id)):
+    # Temporary connectivity check, replaced by /api/chat in Part 9.
+    return {"reply": ai.ask("What is 2+2?")}
+
+
+app.mount("/",StaticFiles(directory=STATIC_DIR, html=True, check_dir=False), name="static")

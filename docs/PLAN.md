@@ -166,12 +166,13 @@ The frontend uses the backend API so the board is persistent.
 
 The backend can call OpenRouter.
 
-- [ ] Add `openai` dependency; `backend/app/ai.py` with a client configured for OpenRouter and model `openai/gpt-oss-120b`
-- [ ] Temporary `POST /api/ai/test` that asks "What is 2+2?" and returns the reply
+- [x] Add `openai` dependency; `backend/app/ai.py` with a client configured for OpenRouter and model `openai/gpt-oss-120b`
+- [x] Temporary `POST /api/ai/test` that asks "What is 2+2?" and returns the reply
 
 **Tests:** unit test with the client mocked; a live connectivity test (marked so it only runs when `OPENROUTER_API_KEY` is set) asserting the reply contains "4".
 
 **Success criteria:** live test passes from inside the container.
+ - [x] Tests completed successfully (unit tests with the client mocked; live test passes with `uv run --env-file ../.env pytest`; `POST /api/ai/test` on the running container returned "2 + 2 = 4." and 401 without login).
 
 ---
 

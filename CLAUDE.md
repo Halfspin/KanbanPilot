@@ -8,12 +8,13 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Current state
 
-Parts 2 to 7 are done: the multi-stage `Dockerfile` builds the Next.js static export and FastAPI serves it at `/` alongside `/api/health`; start/stop scripts run the container. Cards can be added, edited, deleted and dragged. Sign-in (`user` / `password`, checked against the SQLite `users` table) uses a backend session cookie. The backend stores each user's board as JSON in SQLite (`docs/DATABASE.md`); the frontend loads it with `GET /api/board` and saves the full board with `PUT /api/board` after every change. The project root `.env` holds `OPENROUTER_API_KEY`.
+Parts 2 to 8 are done: the multi-stage `Dockerfile` builds the Next.js static export and FastAPI serves it at `/` alongside `/api/health`; start/stop scripts run the container. Cards can be added, edited, deleted and dragged. Sign-in (`user` / `password`, checked against the SQLite `users` table) uses a backend session cookie. The backend stores each user's board as JSON in SQLite (`docs/DATABASE.md`); the frontend loads it with `GET /api/board` and saves the full board with `PUT /api/board` after every change. `backend/app/ai.py` calls OpenRouter (`openai/gpt-oss-120b`) with `OPENROUTER_API_KEY` from the project root `.env` (passed to the container with `--env-file`); `POST /api/ai/test` is a temporary connectivity check.
 
 ## Backend and container commands
 
 ```bash
-cd backend && uv run pytest                      # all backend tests
+cd backend && uv run pytest                      # all backend tests (live AI test skipped)
+cd backend && uv run --env-file ../.env pytest   # also runs the live OpenRouter test
 cd backend && uv run pytest tests/test_main.py::test_health
 ./scripts/start.sh   # or .\scripts\start.ps1 on Windows; builds and runs container pm-app
 ./scripts/stop.sh    # or .\scripts\stop.ps1
