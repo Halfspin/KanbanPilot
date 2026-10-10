@@ -8,7 +8,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Current state
 
-Parts 2 to 6 are done: the multi-stage `Dockerfile` builds the Next.js static export and FastAPI serves it at `/` alongside `/api/health`; start/stop scripts run the container. Cards can be added, edited, deleted and dragged. Sign-in (`user` / `password`, checked against the SQLite `users` table) uses a backend session cookie. The backend stores each user's board as JSON in SQLite (`docs/DATABASE.md`) and exposes `GET`/`PUT /api/board`, but the frontend does not call it yet (Part 7), so the UI board is still in memory. The project root `.env` holds `OPENROUTER_API_KEY`.
+Parts 2 to 7 are done: the multi-stage `Dockerfile` builds the Next.js static export and FastAPI serves it at `/` alongside `/api/health`; start/stop scripts run the container. Cards can be added, edited, deleted and dragged. Sign-in (`user` / `password`, checked against the SQLite `users` table) uses a backend session cookie. The backend stores each user's board as JSON in SQLite (`docs/DATABASE.md`); the frontend loads it with `GET /api/board` and saves the full board with `PUT /api/board` after every change. The project root `.env` holds `OPENROUTER_API_KEY`.
 
 ## Backend and container commands
 
@@ -40,7 +40,7 @@ npm run test:all
 ## Frontend architecture
 
 - Next.js 16 App Router, React 19, Tailwind 4, `@dnd-kit` for drag and drop. `@/` maps to `frontend/src/`.
-- `src/app/page.tsx` checks `/api/me` and renders `LoginForm` or `KanbanBoard`; `src/lib/api.ts` holds the fetch helpers. `KanbanBoard` is a client component that owns all board state in `useState`, initialized from `initialData`. The board is not persisted yet; Part 7 of the plan replaces this with backend calls.
+- `src/app/page.tsx` checks `/api/me` and renders `LoginForm` or `KanbanBoard`; `src/lib/api.ts` holds the fetch helpers. `KanbanBoard` is a client component that loads the board from the API and owns it in `useState`; each change calls `update()`, which sets state and queues a save.
 - `src/lib/kanban.ts` defines the board data model, which the backend API, database schema and AI structured outputs should align with:
   - `BoardData = { columns: Column[]; cards: Record<string, Card> }`
   - `Column = { id, title, cardIds: string[] }` (column order and card order live in arrays; cards are a lookup map)

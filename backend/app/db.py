@@ -27,6 +27,7 @@ CREATE TABLE IF NOT EXISTS boards (
 );
 """
 
+# Keep in sync with frontend/src/test/seedBoard.ts.
 SEED_BOARD = BoardData.model_validate(
     {
         "columns": [

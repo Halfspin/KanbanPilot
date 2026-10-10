@@ -148,16 +148,17 @@ API routes to read and change a user's board, backed by SQLite.
 
 The frontend uses the backend API so the board is persistent.
 
-- [ ] `src/lib/api.ts` with `getBoard()` and `saveBoard()`
-- [ ] `KanbanBoard` loads the board from the API after login (loading state while fetching) instead of `initialData`
-- [ ] Every change (move, rename, add, edit, delete) saves the full board; column renames save on blur rather than per keystroke
-- [ ] Remove `initialData` from the frontend once the backend seeds the board
+- [x] `src/lib/api.ts` with `getBoard()` and `saveBoard()`
+- [x] `KanbanBoard` loads the board from the API after login (loading state while fetching) instead of `initialData`
+- [x] Every change (move, rename, add, edit, delete) saves the full board; column renames save on blur rather than per keystroke
+- [x] Remove `initialData` from the frontend once the backend seeds the board
 
 **Tests:**
 - Unit: API calls mocked; board renders from fetched data; each action triggers a save with the expected payload
 - E2E against the container: make each kind of change, reload the page, confirm it persisted
 
 **Success criteria:** all changes survive a page reload and a container restart.
+ - [x] Tests completed successfully (15 unit tests; 9 e2e tests on dev server and container, 45/45 with `--repeat-each=5`; a card moved in the UI was still moved after a container restart).
 
 ---
 

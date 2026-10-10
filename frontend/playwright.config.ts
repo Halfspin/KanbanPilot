@@ -7,6 +7,8 @@ const backendPort = 8001;
 
 export default defineConfig({
   testDir: "./tests",
+  // All tests share the single `user` board, so they must not run concurrently.
+  workers: 1,
   timeout: 60_000,
   expect: {
     timeout: 10_000,

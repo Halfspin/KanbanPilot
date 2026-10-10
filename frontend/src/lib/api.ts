@@ -1,3 +1,11 @@
+import type { BoardData } from "@/lib/kanban";
+
+export class ApiError extends Error {
+  constructor(public status: number) {
+    super(`Request failed with status ${status}`);
+  }
+}
+
 export const getMe = async (): Promise<string | null> => {
   const response = await fetch("/api/me");
   if (!response.ok) {
@@ -18,4 +26,23 @@ export const login = async (username: string, password: string): Promise<boolean
 
 export const logout = async () => {
   await fetch("/api/logout", { method: "POST" });
+};
+
+export const getBoard = async (): Promise<BoardData> => {
+  const response = await fetch("/api/board");
+  if (!response.ok) {
+    throw new ApiError(response.status);
+  }
+  return response.json();
+};
+
+export const saveBoard = async (board: BoardData) => {
+  const response = await fetch("/api/board", {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(board),
+  });
+  if (!response.ok) {
+    throw new ApiError(response.status);
+  }
 };

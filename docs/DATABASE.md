@@ -46,7 +46,7 @@ Column order is the order of `columns`; card order is the order of each `cardIds
 
 ## Users and seeding
 
-On first run the backend creates user `user` with a hash of `password` and a board holding the seed data (five columns, eight cards, as in the current frontend `initialData`). Login checks the `users` table. Passwords are hashed with stdlib `hashlib.scrypt` and a random salt, stored as `scrypt$<salt hex>$<hash hex>`.
+On first run the backend creates user `user` with a hash of `password` and a board holding the seed data (five columns, eight cards; `SEED_BOARD` in `backend/app/db.py`). Login checks the `users` table. Passwords are hashed with stdlib `hashlib.scrypt` and a random salt, stored as `scrypt$<salt hex>$<hash hex>`.
 
 ## Where each rule is enforced
 
