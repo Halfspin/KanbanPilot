@@ -1,7 +1,15 @@
 import type { NextConfig } from "next";
+import { PHASE_DEVELOPMENT_SERVER } from "next/constants";
 
-const nextConfig: NextConfig = {
-  /* config options here */
-};
+const backendUrl = process.env.BACKEND_URL ?? "http://127.0.0.1:8000";
 
-export default nextConfig;
+export default function config(phase: string): NextConfig {
+  if (phase === PHASE_DEVELOPMENT_SERVER) {
+    return {
+      async rewrites() {
+        return [{ source: "/api/:path*", destination: `${backendUrl}/api/:path*` }];
+      },
+    };
+  }
+  return { output: "export" };
+}

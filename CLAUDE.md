@@ -8,7 +8,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Current state
 
-Part 2 (scaffolding) is done: a FastAPI backend serving `/api/health` and a placeholder page, the root `Dockerfile`, and start/stop scripts. The frontend is not yet wired into the container. The project root `.env` holds `OPENROUTER_API_KEY`.
+Parts 2 and 3 are done: the multi-stage `Dockerfile` builds the Next.js static export and FastAPI serves it at `/` alongside `/api/health`; start/stop scripts run the container. Cards can be added, edited, deleted and dragged; board state is still in memory only (no login or persistence yet). The project root `.env` holds `OPENROUTER_API_KEY`.
 
 ## Backend and container commands
 
@@ -19,7 +19,7 @@ cd backend && uv run pytest tests/test_main.py::test_health
 ./scripts/stop.sh    # or .\scripts\stop.ps1
 ```
 
-Set `PORT` to publish on a host port other than 8000 (on this dev machine port 8000 is taken by another process; use 8080).
+The scripts publish on host port 8080 by default (port 8000 is taken by another process on this dev machine); set `PORT` to use a different one.
 
 ## Frontend commands (run in `frontend/`)
 
@@ -32,6 +32,7 @@ npm run test:unit                   # Vitest (jsdom), src/**/*.test.ts(x)
 npx vitest run src/lib/kanban.test.ts   # single unit test file
 npx vitest run -t "test name"           # single test by name
 npm run test:e2e                    # Playwright (tests/), auto-starts dev server on 127.0.0.1:3000
+E2E_BASE_URL=http://localhost:8080 npm run test:e2e   # e2e against the running container instead
 npx playwright test -g "test name"      # single e2e test
 npm run test:all
 ```
@@ -44,8 +45,9 @@ npm run test:all
   - `BoardData = { columns: Column[]; cards: Record<string, Card> }`
   - `Column = { id, title, cardIds: string[] }` (column order and card order live in arrays; cards are a lookup map)
   - `moveCard()` is the pure function implementing drag-and-drop reordering within and across columns; `createId()` generates ids.
-- Child components (`KanbanColumn`, `KanbanCard`, `NewCardForm`, `KanbanCardPreview` for the drag overlay) are presentational and receive callbacks from `KanbanBoard`.
+- Child components (`KanbanColumn`, `KanbanCard`, `NewCardForm`, `KanbanCardPreview` for the drag overlay) receive callbacks from `KanbanBoard`. `KanbanCard` holds local state for its inline edit form and drops the dnd-kit attributes/listeners while editing (spreading them, or using `disabled`, marks the inputs `aria-disabled`).
+- `next.config.ts` returns `output: "export"` for builds and, for `next dev` only, rewrites `/api/*` to `BACKEND_URL` (default `http://127.0.0.1:8000`).
 
 ## Target architecture (per AGENTS.md / PLAN.md)
 
-Single Docker container: FastAPI backend (managed with `uv`) serves the statically exported Next.js build at `/` plus JSON API routes; SQLite database created on first run; OpenRouter calls with model `openai/gpt-oss-120b` using Structured Outputs that return a chat reply plus an optional board update. Start/stop scripts for Mac, Windows and Linux go in `scripts/`. Static serving requires configuring Next.js static export in `next.config.ts`.
+Single Docker container: FastAPI backend (managed with `uv`) serves the statically exported Next.js build at `/` plus JSON API routes; SQLite database created on first run; OpenRouter calls with model `openai/gpt-oss-120b` using Structured Outputs that return a chat reply plus an optional board update.

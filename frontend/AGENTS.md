@@ -1,6 +1,8 @@
 # Frontend
 
-Next.js 16 (App Router), React 19, TypeScript, Tailwind CSS 4, `@dnd-kit` for drag and drop. Currently a frontend-only demo: all board state lives in memory and resets on reload.
+Next.js 16 (App Router), React 19, TypeScript, Tailwind CSS 4, `@dnd-kit` for drag and drop. Built as a static export (`output: "export"`) that FastAPI serves in Docker. All board state still lives in memory and resets on reload.
+
+`next.config.ts` exports a function of the build phase: builds get `output: "export"` (to `out/`); `next dev` instead rewrites `/api/*` to `BACKEND_URL` (default `http://127.0.0.1:8000`). No Next.js server features (API routes, middleware, server actions, `next start`).
 
 ## Layout
 
@@ -22,19 +24,17 @@ Column order is the order of `columns`; card order within a column is `cardIds`.
 
 ## Components
 
-- `KanbanBoard` - client component owning `BoardData` in `useState`. Handles drag start/end (`DndContext`, `PointerSensor` with 6px activation distance, `closestCorners`), column rename, add card, delete card. Renders header and a `DragOverlay`.
+- `KanbanBoard` - client component owning `BoardData` in `useState`. Handles drag start/end (`DndContext`, `PointerSensor` with 6px activation distance, `closestCorners`), column rename, add, edit and delete card. Renders header and a `DragOverlay`.
 - `KanbanColumn` - droppable column (`useDroppable`, id = column id) with an inline title input (renames on every keystroke), a `SortableContext` of cards, and `NewCardForm`.
-- `KanbanCard` - sortable card (`useSortable`, id = card id) with a Remove button.
+- `KanbanCard` - sortable card (`useSortable`, id = card id) with Edit and Remove buttons. Edit swaps in an inline form (title required, details; empty details become "No details yet."). While editing, the dnd-kit attributes and listeners are not spread onto the card: they carry `role="button"` and, with `disabled`, `aria-disabled`, which makes Playwright treat the inputs as disabled.
 - `KanbanCardPreview` - static card rendered in the drag overlay.
 - `NewCardForm` - toggled form with title (required) and details; empty details become "No details yet."
 
-Not yet implemented: editing an existing card's title/details.
-
 ## Test hooks
 
-`data-testid="column-<columnId>"` and `data-testid="card-<cardId>"`; column title input has `aria-label="Column title"`; delete button has `aria-label="Delete <title>"`.
+`data-testid="column-<columnId>"` and `data-testid="card-<cardId>"`; column title input has `aria-label="Column title"`; edit and delete buttons have `aria-label="Edit <title>"` / `"Delete <title>"`; edit form fields have `aria-label="Card title"` / `"Card details"`.
 
 ## Tests
 
 - Unit (Vitest + Testing Library, jsdom): `src/lib/kanban.test.ts`, `src/components/KanbanBoard.test.tsx`. Run `npm run test:unit`.
-- E2E (Playwright, Chromium): `tests/kanban.spec.ts`. Run `npm run test:e2e`; it starts `next dev` on 127.0.0.1:3000.
+- E2E (Playwright, Chromium): `tests/kanban.spec.ts`. Run `npm run test:e2e`; it starts `next dev` on 127.0.0.1:3000. Set `E2E_BASE_URL` (e.g. `http://localhost:8080`) to test a running container instead; no dev server is started then.

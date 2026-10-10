@@ -44,7 +44,7 @@ A working MVP of the frontend has been built and is already in frontend. This is
 
 1. Use latest versions of libraries and idiomatic approaches as of today
 2. Keep it simple - NEVER over-engineer, ALWAYS simplify, NO unnecessary defensive programming. No extra features - focus on simplicity.
-3. Be concise. Keep README minimal. IMPORTANT: no emojis ever
+3. Be concise. Keep README minimal. IMPORTANT: no emojis anywhere except README.md
 4. When hitting issues, always identify root cause before trying a fix. Do not guess. Prove with evidence, then fix the root cause.
 
 ## Working documentation

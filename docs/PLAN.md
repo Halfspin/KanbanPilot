@@ -9,8 +9,8 @@ Each part lists its goal, a checklist of substeps, tests, and success criteria. 
 - **Database:** SQLite via Python's built-in `sqlite3`, file at `data/app.db`, mounted as a Docker volume so it survives container restarts. Created with schema on startup if missing.
 - **Auth:** `POST /api/login` checks hardcoded `user` / `password` and sets an HTTP-only session cookie (signed with Starlette `SessionMiddleware`). `POST /api/logout` clears it. Board routes require the session. Users still exist as rows in the database so multiple users are possible later.
 - **AI:** `openai` Python SDK pointed at `https://openrouter.ai/api/v1`, model `openai/gpt-oss-120b`, `OPENROUTER_API_KEY` from `.env` (passed to the container with `--env-file`). Structured Outputs via a JSON schema response format.
-- **Scripts:** `scripts/start.sh` / `scripts/stop.sh` (Mac and Linux), `scripts/start.ps1` / `scripts/stop.ps1` (Windows). Start builds the image and runs the container on port 8000; stop stops and removes it.
-- **Frontend dev:** `npm run dev` still works for UI work; `next.config.ts` rewrites `/api/*` to `http://127.0.0.1:8000` in dev only.
+- **Scripts:** `scripts/start.sh` / `scripts/stop.sh` (Mac and Linux), `scripts/start.ps1` / `scripts/stop.ps1` (Windows). Start builds the image and runs the container on host port 8080; stop stops and removes it.
+- **Frontend dev:** `npm run dev` still works for UI work; `next.config.ts` rewrites `/api/*` to `BACKEND_URL` (default `http://127.0.0.1:8000`) in dev only.
 - **Saving:** the API exchanges the whole `BoardData` object (`GET`/`PUT /api/board`). This keeps the frontend model unchanged and gives the AI the same shape to read and return.
 
 ## Notes and risks
@@ -40,14 +40,14 @@ Set up Docker, a FastAPI backend in `backend/`, and start/stop scripts. Serve a 
 - [x] `backend/pyproject.toml` with `fastapi`, `uvicorn`; dev dependencies `pytest`, `httpx2` (Starlette test client); generate `uv.lock`
 - [x] `backend/app/main.py`: `GET /api/health` returns `{"status": "ok"}`; static files served at `/` from a configurable directory (placeholder `index.html` that calls `/api/health` and shows the result)
 - [x] `Dockerfile` at the project root (Python + uv stage only for now) and `.dockerignore`
-- [x] `scripts/start.sh`, `scripts/stop.sh`, `scripts/start.ps1`, `scripts/stop.ps1` (optional `PORT` env var, default 8000)
+- [x] `scripts/start.sh`, `scripts/stop.sh`, `scripts/start.ps1`, `scripts/stop.ps1` (optional `PORT` env var, default 8080)
 - [x] `.gitignore`: add `data/` (SQLite file) and `frontend/test-results/`, `frontend/playwright-report/`; untrack the committed `frontend/test-results/.last-run.json`
 - [x] Backend test for `/api/health`
 - [x] Update `backend/AGENTS.md` and `scripts/AGENTS.md`; minimal root `README.md` with start/stop instructions
 
 **Tests:** `uv run pytest` in `backend/` passes.
 
-**Success criteria:** running the start script, then opening `http://localhost:8000` shows the hello world page displaying the health check result; `curl localhost:8000/api/health` returns ok; the stop script stops the container.
+**Success criteria:** running the start script, then opening `http://localhost:8080` shows the hello world page displaying the health check result; `curl localhost:8080/api/health` returns ok; the stop script stops the container.
 
 ---
 
@@ -55,17 +55,17 @@ Set up Docker, a FastAPI backend in `backend/`, and start/stop scripts. Serve a 
 
 Build the frontend statically and serve it at `/`.
 
-- [ ] Set `output: "export"` in `next.config.ts` (plus dev-only `/api` rewrite)
-- [ ] Add the Node build stage to the Dockerfile and copy `frontend/out` into the Python image
-- [ ] Remove the placeholder `index.html`
-- [ ] Add card editing (title and details) to meet the business requirement; the demo currently only adds and removes cards
-- [ ] Unit tests for card editing; keep existing unit tests passing
-- [ ] Point Playwright at the running container (`baseURL` configurable via env var, default dev server) so e2e tests can run against the real build
+- [x] Set `output: "export"` in `next.config.ts` (plus dev-only `/api` rewrite)
+- [x] Add the Node build stage to the Dockerfile and copy `frontend/out` into the Python image
+- [x] Remove the placeholder `index.html`
+- [x] Add card editing (title and details) to meet the business requirement; the demo currently only adds and removes cards
+- [x] Unit tests for card editing; keep existing unit tests passing
+- [x] Point Playwright at the running container (`baseURL` configurable via env var, default dev server) so e2e tests can run against the real build
 
 **Tests:** `npm run test:unit`; `npm run test:e2e` against both dev server and the container; `npm run lint`; `npm run build` succeeds.
 
-**Success criteria:** after the start script, `http://localhost:8000` shows the Kanban board with drag and drop, rename, add, edit and delete all working.
- - [ ] Tests completed successfully.
+**Success criteria:** after the start script, `http://localhost:8080` shows the Kanban board with drag and drop, rename, add, edit and delete all working.
+ - [x] Tests completed successfully.
 
 ---
 
@@ -78,12 +78,12 @@ Require login with `user` / `password` to see the board; allow logout.
 - [ ] Login error message on wrong credentials
 
 **Tests:**
-- Backend: login success sets cookie, wrong credentials return 401, `/api/me` before and after login, logout clears session
-- Frontend unit: login form renders, submits, shows error on failure
-- E2E: unauthenticated visit shows login; wrong password shows error; correct login shows board; logout returns to login
+- [ ]  Backend: login success sets cookie, wrong credentials return 401, `/api/me` before and after login, logout clears session
+- [ ]  Frontend unit: login form renders, submits, shows error on failure
+- [ ]  E2E: unauthenticated visit shows login; wrong password shows error; correct login shows board; logout returns to login
 
 **Success criteria:** board is not visible without logging in; session survives page reload; logout works.
-
+- [ ] Tests completed successfully.
 ---
 
 ## Part 5: Database modeling [sign-off]

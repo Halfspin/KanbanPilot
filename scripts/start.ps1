@@ -1,5 +1,5 @@
 Set-Location (Join-Path $PSScriptRoot "..")
-$port = if ($env:PORT) { $env:PORT } else { "8000" }
+$port = if ($env:PORT) { $env:PORT } else { "8080" }
 docker build -t pm-app .
 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 docker rm -f pm-app 2>$null | Out-Null
