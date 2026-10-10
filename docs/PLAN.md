@@ -6,7 +6,7 @@ Each part lists its goal, a checklist of substeps, tests, and success criteria. 
 
 - **Container:** one Dockerfile, multi-stage. Stage 1 (Node) runs `next build` with `output: "export"` to produce `frontend/out`. Stage 2 (Python + uv) installs the backend and copies the static export in. FastAPI serves `/api/*` routes and the static site at `/`.
 - **Backend:** FastAPI app in `backend/`, managed with `uv` (`pyproject.toml` + `uv.lock`). Tests with `pytest` and FastAPI's `TestClient`.
-- **Database:** SQLite via Python's built-in `sqlite3`, file at `data/app.db`, mounted as a Docker volume so it survives container restarts. Created with schema on startup if missing.
+- **Database:** SQLite via Python's built-in `sqlite3`, two tables (`users`, `boards` with the board stored as `BoardData` JSON; see `docs/DATABASE.md`), file at `data/app.db`, mounted as a Docker volume so it survives container restarts. Created with schema on startup if missing.
 - **Auth:** `POST /api/login` checks hardcoded `user` / `password` and sets an HTTP-only session cookie (signed with Starlette `SessionMiddleware`). `POST /api/logout` clears it. Board routes require the session. Users still exist as rows in the database so multiple users are possible later.
 - **AI:** `openai` Python SDK pointed at `https://openrouter.ai/api/v1`, model `openai/gpt-oss-120b`, `OPENROUTER_API_KEY` from `.env` (passed to the container with `--env-file`). Structured Outputs via a JSON schema response format.
 - **Scripts:** `scripts/start.sh` / `scripts/stop.sh` (Mac and Linux), `scripts/start.ps1` / `scripts/stop.ps1` (Windows). Start builds the image and runs the container on host port 8080; stop stops and removes it.
@@ -27,7 +27,7 @@ Each part lists its goal, a checklist of substeps, tests, and success criteria. 
 
 - [x] Enrich this document with substeps, tests and success criteria for each part
 - [x] Create `frontend/AGENTS.md` describing the existing frontend code
-- [ ] User reviews and approves this plan
+- [x] User reviews and approves this plan
 
 **Success criteria:** user approves the plan.
 
@@ -78,23 +78,23 @@ Require login with `user` / `password` to see the board; allow logout.
 - [x] Login error message on wrong credentials
 
 **Tests:**
-- [ ]  Backend: login success sets cookie, wrong credentials return 401, `/api/me` before and after login, logout clears session
-- [ ]  Frontend unit: login form renders, submits, shows error on failure
-- [ ]  E2E: unauthenticated visit shows login; wrong password shows error; correct login shows board; logout returns to login
+- [x]  Backend: login success sets cookie, wrong credentials return 401, `/api/me` before and after login, logout clears session
+- [x]  Frontend unit: login form renders, submits, shows error on failure
+- [x]  E2E: unauthenticated visit shows login; wrong password shows error; correct login shows board; logout returns to login
 
 **Success criteria:** board is not visible without logging in; session survives page reload; logout works.
-- [ ] Tests completed successfully.
+- [x] Tests completed successfully.
 ---
 
 ## Part 5: Database modeling [sign-off]
 
 Propose the schema, save it as JSON, document the approach.
 
-- [ ] Write `docs/schema.json` describing tables and columns
-- [ ] Write `docs/DATABASE.md` explaining the approach and how it maps to the frontend `BoardData` model
-- [ ] User reviews and approves
+- [x] Write `docs/schema.json` describing tables and columns
+- [x] Write `docs/DATABASE.md` explaining the approach and how it maps to the frontend `BoardData` model
+- [x] User reviews and approves
 
-**Proposed starting point** (to be finalized in this part):
+**Proposed starting point** (superseded by the decision below):
 - `users(id, username UNIQUE, password_hash, created_at)`
 - `boards(id, user_id UNIQUE -> users, title)` - one board per user for the MVP
 - `columns(id, board_id -> boards, title, position)`
@@ -102,7 +102,27 @@ Propose the schema, save it as JSON, document the approach.
 
 The API exchanges the full `BoardData` shape so the frontend model does not change.
 
-**Success criteria:** user approves the schema.
+**Review of the starting point** (to resolve in the final schema):
+- Frontend ids (`col-backlog`, `card-1`, client- and AI-generated ids) are only unique within a board. A plain text `id` primary key collides when a second user is seeded; use an integer key plus a per-board text id (unique per board), or a composite key.
+- Drop `boards.title`: `BoardData` has no title.
+- `password_hash` only matters if login reads the `users` table; Part 6 switches login from the hardcoded check to the table (hash with stdlib `hashlib.scrypt`).
+- State `details NOT NULL DEFAULT ''`, `ON DELETE CASCADE` on foreign keys, and `PRAGMA foreign_keys = ON` per connection.
+- Rules the schema cannot express (fixed column count, every `cardIds` entry exists) are enforced by Pydantic validation before writing; document which rule lives where.
+- Alternative: store `BoardData` as a JSON column on `boards`. Simpler (one read, one write, no id collisions) but no SQL querying of cards. Choose one in this part.
+
+**Decision:** JSON board. `users(id, username UNIQUE, password_hash, created_at)` and `boards(id, user_id UNIQUE -> users ON DELETE CASCADE, data JSON, updated_at)`. Details in `docs/DATABASE.md` and `docs/schema.json`.
+
+**Tests:**
+- `docs/schema.json` is valid JSON and lists every table, column, type, key and constraint
+- The DDL in `docs/DATABASE.md` runs without errors in an in-memory `sqlite3` database
+- Round trip: the seed `BoardData` is stored and read back with nothing lost (ids, column order, card order, titles, details)
+- Two users can each hold the seed board (same frontend ids) without a constraint violation
+- A second board for the same user, a board for an unknown user, invalid JSON and a duplicate username are each rejected by a constraint
+- With `foreign_keys` on, deleting a user removes their board
+- `DATABASE.md` lists each data rule and where it is enforced (schema or Pydantic)
+
+**Success criteria:** the tests above pass and the user approves the schema.
+ - [x] Tests completed successfully (schema run in an in-memory SQLite 3.50 and checked against SQLite 3.46 in `python:3.13-slim`).
 
 ---
 
@@ -110,15 +130,17 @@ The API exchanges the full `BoardData` shape so the frontend model does not chan
 
 API routes to read and change a user's board, backed by SQLite.
 
-- [ ] `backend/app/db.py`: connect, create schema if missing, seed user `user` and a default board (five columns, sample cards) on first run
-- [ ] `GET /api/board` returns `BoardData` for the signed-in user
-- [ ] `PUT /api/board` replaces the board with a full `BoardData` payload (validated with Pydantic) in a single transaction
-- [ ] Pydantic models mirroring `Card`, `Column`, `BoardData`
-- [ ] Tests use a temporary database file
+- [x] `backend/app/db.py`: connect (`foreign_keys = ON`), create schema from `docs/DATABASE.md` if missing, seed user `user` (scrypt hash of `password`) and a default board (five columns, sample cards) on first run
+- [x] Login checks the `users` table instead of the hardcoded constants; the session stores the user id
+- [x] `GET /api/board` returns `BoardData` for the signed-in user
+- [x] `PUT /api/board` replaces the board with a full `BoardData` payload (validated with Pydantic) in a single transaction
+- [x] Pydantic models mirroring `Card`, `Column`, `BoardData`, with the validators listed in `docs/DATABASE.md` (card ids exist, each card in exactly one column, column ids unchanged)
+- [x] Tests use a temporary database file
 
 **Tests:** database created when missing; seed data present; get board; put board then get returns the same data; card moves, renames, adds and deletes persist; unauthenticated requests return 401; invalid payloads return 422.
 
 **Success criteria:** all backend tests pass; data persists across container restarts (volume).
+ - [x] Tests completed successfully (27 backend tests; board change survived stop and start of the container with the `pm-data` volume).
 
 ---
 

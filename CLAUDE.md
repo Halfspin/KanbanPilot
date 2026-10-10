@@ -8,7 +8,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Current state
 
-Parts 2 to 4 are done: the multi-stage `Dockerfile` builds the Next.js static export and FastAPI serves it at `/` alongside `/api/health`; start/stop scripts run the container. Cards can be added, edited, deleted and dragged. Sign-in (hardcoded `user` / `password`) uses a backend session cookie; the board state is still in memory only (no persistence yet). The project root `.env` holds `OPENROUTER_API_KEY`.
+Parts 2 to 6 are done: the multi-stage `Dockerfile` builds the Next.js static export and FastAPI serves it at `/` alongside `/api/health`; start/stop scripts run the container. Cards can be added, edited, deleted and dragged. Sign-in (`user` / `password`, checked against the SQLite `users` table) uses a backend session cookie. The backend stores each user's board as JSON in SQLite (`docs/DATABASE.md`) and exposes `GET`/`PUT /api/board`, but the frontend does not call it yet (Part 7), so the UI board is still in memory. The project root `.env` holds `OPENROUTER_API_KEY`.
 
 ## Backend and container commands
 
