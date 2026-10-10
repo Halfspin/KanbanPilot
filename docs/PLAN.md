@@ -201,10 +201,10 @@ The AI receives the board JSON, the user's question and the conversation history
 
 A sidebar chat in the UI; the board refreshes when the AI changes it.
 
-- [ ] `ChatSidebar` component: message list, input, send button (purple), loading indicator, collapsible
-- [ ] Sends message and history to `/api/chat`; appends the reply
-- [ ] When the response includes a board, update the board state immediately
-- [ ] Styling consistent with the color scheme
+- [x] `ChatSidebar` component: message list, input, send button (purple), loading indicator, collapsible
+- [x] Sends message and history to `/api/chat`; appends the reply
+- [x] When the response includes a board, update the board state immediately
+- [x] Styling consistent with the color scheme
 
 **Tests:**
 - Unit: sending a message renders user and assistant messages; a response with a board updates the displayed board
@@ -212,3 +212,12 @@ A sidebar chat in the UI; the board refreshes when the AI changes it.
 - Manual check with the live model
 
 **Success criteria:** user can chat with the AI in the sidebar, ask it to create, edit or move cards, and see the board update automatically.
+ - [x] Tests completed successfully (23 unit tests; 12 e2e tests on dev server and container; live check in the container: one message moved a card and added another, the board updated in about 18 seconds without a reload and kept the changes after reload).
+
+**Findings:** with the sidebar, five fixed columns at 1280px were only 155px wide, so tall cards ended below the viewport and the drag test could not grab them. Columns now have a 180px minimum and scroll horizontally, card buttons sit under the text, and the drag test scrolls the card into view.
+
+---
+
+## Future work
+
+- **Board edits during an AI request are overwritten.** The AI works on the board as it was when the chat message was sent, and its returned board replaces the whole board. A card moved, added, edited or deleted while the AI is still thinking (about 15-20 seconds) is lost when the reply arrives. Possible fixes: disable board editing while a chat request is pending, or have the AI return operations (create, move, edit, delete) that the backend applies to the current board instead of a full board.

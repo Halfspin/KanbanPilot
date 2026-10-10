@@ -4,8 +4,15 @@ import { KanbanBoard } from "@/components/KanbanBoard";
 import type { BoardData } from "@/lib/kanban";
 import { seedBoard } from "@/test/seedBoard";
 
-const mockApi = ({ boardStatus = 200, saveStatus = 200 } = {}) => {
-  const fetchMock = vi.fn(async (_url: string, init?: RequestInit) => {
+const mockApi = ({
+  boardStatus = 200,
+  saveStatus = 200,
+  chatResponse = { reply: "OK", board: null as BoardData | null },
+} = {}) => {
+  const fetchMock = vi.fn(async (url: string, init?: RequestInit) => {
+    if (url === "/api/chat") {
+      return { ok: true, status: 200, json: async () => chatResponse };
+    }
     const status = init?.method === "PUT" ? saveStatus : boardStatus;
     return { ok: status < 400, status, json: async () => structuredClone(seedBoard) };
   });
@@ -146,5 +153,33 @@ describe("KanbanBoard", () => {
     await renderBoard();
     await userEvent.click(screen.getByRole("button", { name: /delete align roadmap themes/i }));
     expect(await screen.findByText(/could not reach the server/i)).toBeInTheDocument();
+  });
+
+  it("shows the board returned by the AI without saving it again", async () => {
+    const aiBoard = structuredClone(seedBoard);
+    aiBoard.cards["card-ai"] = { id: "card-ai", title: "From the AI", details: "Added in chat" };
+    aiBoard.columns[1].cardIds.push("card-ai");
+    const fetchMock = mockApi({ chatResponse: { reply: "Added it.", board: aiBoard } });
+    await renderBoard();
+
+    await userEvent.type(screen.getByLabelText("Chat message"), "Add a card");
+    await userEvent.click(screen.getByRole("button", { name: "Send" }));
+
+    expect(await screen.findByText("Added it.")).toBeInTheDocument();
+    const discovery = screen.getByTestId("column-col-discovery");
+    expect(within(discovery).getByText("From the AI")).toBeInTheDocument();
+    expect(savedBoards(fetchMock)).toHaveLength(0);
+    const chatCall = fetchMock.mock.calls.find(([url]) => url === "/api/chat")!;
+    expect(JSON.parse(chatCall[1]!.body as string)).toEqual({ message: "Add a card", history: [] });
+  });
+
+  it("keeps the board when the AI only replies", async () => {
+    mockApi({ chatResponse: { reply: "You have 8 cards.", board: null } });
+    await renderBoard();
+    await userEvent.type(screen.getByLabelText("Chat message"), "How many cards?");
+    await userEvent.click(screen.getByRole("button", { name: "Send" }));
+
+    expect(await screen.findByText("You have 8 cards.")).toBeInTheDocument();
+    expect(screen.getByTestId("card-card-1")).toBeInTheDocument();
   });
 });

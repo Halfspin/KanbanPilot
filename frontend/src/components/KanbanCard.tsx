@@ -83,7 +83,7 @@ export const KanbanCard = ({ card, onDelete, onEdit }: KanbanCardProps) => {
           </div>
         </form>
       ) : (
-        <div className="flex items-start justify-between gap-3">
+        <div>
           <div>
             <h4 className="font-display text-base font-semibold text-[var(--navy-dark)]">
               {card.title}
@@ -92,7 +92,7 @@ export const KanbanCard = ({ card, onDelete, onEdit }: KanbanCardProps) => {
               {card.details}
             </p>
           </div>
-          <div className="flex flex-col items-end gap-1">
+          <div className="-ml-2 mt-2 flex gap-1">
             <button
               type="button"
               onClick={startEditing}

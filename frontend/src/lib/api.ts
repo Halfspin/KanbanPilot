@@ -46,3 +46,22 @@ export const saveBoard = async (board: BoardData) => {
     throw new ApiError(response.status);
   }
 };
+
+export type ChatMessage = { role: "user" | "assistant"; content: string };
+
+export type ChatResponse = { reply: string; board: BoardData | null };
+
+export const sendChat = async (
+  message: string,
+  history: ChatMessage[]
+): Promise<ChatResponse> => {
+  const response = await fetch("/api/chat", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ message, history }),
+  });
+  if (!response.ok) {
+    throw new ApiError(response.status);
+  }
+  return response.json();
+};

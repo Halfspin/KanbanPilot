@@ -1,19 +1,8 @@
 import { expect, test, type Page } from "@playwright/test";
-import { seedBoard } from "../src/test/seedBoard";
+import { signInWithSeedBoard } from "./helpers";
 
-// Each test starts from the seed board. Note: this overwrites the stored board
-// of `user`, including when running against the container.
 test.beforeEach(async ({ page }) => {
-  await page.goto("/");
-  await page.getByLabel("Username").fill("user");
-  await page.getByLabel("Password").fill("password");
-  await page.getByRole("button", { name: /sign in/i }).click();
-  // Wait for the board: the login page also shows the "Kanban Pilot" heading.
-  await expect(page.getByRole("button", { name: /log out/i })).toBeVisible();
-  const reset = await page.request.put("/api/board", { data: seedBoard });
-  expect(reset.ok(), `${reset.status()} ${await reset.text()}`).toBe(true);
-  await page.reload();
-  await expect(page.locator('[data-testid^="column-"]')).toHaveCount(5);
+  await signInWithSeedBoard(page);
 });
 
 // Reload once the in-flight save has finished.
@@ -72,6 +61,7 @@ test("renames a column and keeps it after reload", async ({ page }) => {
 test("moves a card between columns and keeps it after reload", async ({ page }) => {
   const card = page.getByTestId("card-card-1");
   const targetColumn = page.getByTestId("column-col-review");
+  await card.scrollIntoViewIfNeeded();
   const cardBox = await card.boundingBox();
   const columnBox = await targetColumn.boundingBox();
   if (!cardBox || !columnBox) {
