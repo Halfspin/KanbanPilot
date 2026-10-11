@@ -1,21 +1,37 @@
-import { useState, type FormEvent } from "react";
+import { useRef, useState, type FormEvent } from "react";
 import { login } from "@/lib/api";
 
 type LoginFormProps = {
   onLogin: (username: string) => void;
+  notice?: string;
 };
 
-export const LoginForm = ({ onLogin }: LoginFormProps) => {
+export const LoginForm = ({ onLogin, notice }: LoginFormProps) => {
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
+  const [pending, setPending] = useState(false);
+  const pendingRef = useRef(false);
 
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    if (await login(username, password)) {
-      onLogin(username);
-    } else {
-      setError("Invalid username or password");
+    if (pendingRef.current) return;
+    pendingRef.current = true;
+    setPending(true);
+    setError("");
+    const submittedUsername = username;
+    const submittedPassword = password;
+    try {
+      if (await login(submittedUsername, submittedPassword)) {
+        onLogin(submittedUsername);
+      } else {
+        setError("Invalid username or password");
+      }
+    } catch {
+      setError("Could not reach the server. Please try signing in again.");
+    } finally {
+      pendingRef.current = false;
+      setPending(false);
     }
   };
 
@@ -30,12 +46,14 @@ export const LoginForm = ({ onLogin }: LoginFormProps) => {
           Kanban Pilot
         </h1>
         <p className="text-sm text-[var(--gray-text)]">Sign in to see your board.</p>
+        {notice && <p role="status" className="text-sm text-[var(--secondary-purple)]">{notice}</p>}
         <input
           value={username}
           onChange={(event) => setUsername(event.target.value)}
           aria-label="Username"
           placeholder="Username"
           autoComplete="username"
+          disabled={pending}
           className="w-full rounded-xl border border-[var(--stroke)] bg-white px-3 py-2 text-sm text-[var(--navy-dark)] outline-none transition focus:border-[var(--primary-blue)]"
           required
         />
@@ -46,6 +64,7 @@ export const LoginForm = ({ onLogin }: LoginFormProps) => {
           aria-label="Password"
           placeholder="Password"
           autoComplete="current-password"
+          disabled={pending}
           className="w-full rounded-xl border border-[var(--stroke)] bg-white px-3 py-2 text-sm text-[var(--navy-dark)] outline-none transition focus:border-[var(--primary-blue)]"
           required
         />
@@ -56,9 +75,10 @@ export const LoginForm = ({ onLogin }: LoginFormProps) => {
         )}
         <button
           type="submit"
+          disabled={pending}
           className="w-full rounded-full bg-[var(--secondary-purple)] px-4 py-2 text-xs font-semibold uppercase tracking-wide text-white transition hover:brightness-110"
         >
-          Sign in
+          {pending ? "Signing in..." : "Sign in"}
         </button>
       </form>
     </main>

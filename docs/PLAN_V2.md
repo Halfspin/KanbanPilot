@@ -129,54 +129,87 @@ Part 1 is complete against its stated success criteria. The recorded limits rema
 
 ### Persistence state
 
-- [ ] Retain serialized whole-board saves. Track the latest visible board snapshot and the latest acknowledged snapshot, or an equivalent explicit success result.
-- [ ] Record failures independently of queue settlement. Clear a save error only after the complete latest visible board has been saved successfully.
-- [ ] Treat an earlier failed save followed by a successful later full-board save as recovered when that later snapshot contains the current changes.
-- [ ] Add one **Retry save** action to the existing error area. Save the latest board through the existing queue and retain local edits if it fails. Keep reload as an explicit return to stored data, explaining that unsaved edits will be lost.
-- [ ] Keep save, chat and authentication errors distinct so recovery from one does not hide another failure.
+- [x] Retain serialized whole-board saves. Track the latest visible board snapshot and the latest acknowledged snapshot, or an equivalent explicit success result.
+- [x] Record failures independently of queue settlement. Clear a save error only after the complete latest visible board has been saved successfully.
+- [x] Treat an earlier failed save followed by a successful later full-board save as recovered when that later snapshot contains the current changes.
+- [x] Add one **Retry save** action to the existing error area. Save the latest board through the existing queue and retain local edits if it fails. Keep reload as an explicit return to stored data, explaining that unsaved edits will be lost.
+- [x] Keep save, chat and authentication errors distinct so recovery from one does not hide another failure.
 
 ### Operation lock and save checkpoint
 
-- [ ] Add a board-owned pending-operation state for chat/logout, with a synchronous guard acquired before the first asynchronous wait. Reject repeated or competing operation attempts.
-- [ ] Pass a disabled prop through the existing column/card/new-card/chat components. Lock drag, rename, add, edit, delete, existing open forms, submissions and **Retry save**; guard callbacks and relevant drag hooks as well as controls.
-- [ ] Include any pending column rename in the save checkpoint before capturing the queue. Its value already changes before blur; disabling the input must not lose that rename or let a delayed blur append a save after the checkpoint.
-- [ ] Freeze all UI-driven persistence enrollment once the checkpoint is captured. Let captured saves finish, but permit no new save enrollment from mutation callbacks, Retry save or rename blur until the operation settles.
-- [ ] Preserve unsubmitted card/add form drafts without automatically submitting them.
-- [ ] Drain the frozen queue and check the latest persistence outcome after awaiting it. Do not use an error/state value captured before the wait as proof of success.
-- [ ] Show a brief status for the lock, using the existing color scheme. Release it in `finally` on every success and failure path.
+- [x] Add a board-owned pending-operation state for chat/logout, with a synchronous guard acquired before the first asynchronous wait. Reject repeated or competing operation attempts.
+- [x] Pass a disabled prop through the existing column/card/new-card/chat components. Lock drag, rename, add, edit, delete, existing open forms, submissions and **Retry save**; guard callbacks and relevant drag hooks as well as controls.
+- [x] Include any pending column rename in the save checkpoint before capturing the queue. Its value already changes before blur; disabling the input must not lose that rename or let a delayed blur append a save after the checkpoint.
+- [x] Freeze all UI-driven persistence enrollment once the checkpoint is captured. Let captured saves finish, but permit no new save enrollment from mutation callbacks, Retry save or rename blur until the operation settles.
+- [x] Preserve unsubmitted card/add form drafts without automatically submitting them.
+- [x] Drain the frozen queue and check the latest persistence outcome after awaiting it. Do not use an error/state value captured before the wait as proof of success.
+- [x] Show a brief status for the lock, using the existing color scheme. Release it in `finally` on every success and failure path.
 
 ### Chat and logout flows
 
-- [ ] Chat follows this order: acquire lock, include pending rename, capture/drain saves, verify latest persistence, send `/api/chat`, apply response, release lock. Send no chat request after failed persistence.
-- [ ] Keep mutations and logout locked for the whole save-wait/chat cycle. Friendly backend replies with `board: null` and rejected requests must both release the lock.
-- [ ] Apply a returned AI board to both displayed state and the saved checkpoint. Do not issue a redundant PUT because the backend already saved it.
-- [ ] Explicit logout follows the same lock/checkpoint flow and calls `/api/logout` only after successful persistence. Update `onLogout` to return a promise that the board can await and handle.
-- [ ] Keep the board mounted with a visible error if saving or explicit logout fails. Clear local auth only after a successful logout response.
-- [ ] Add a separate `onSessionExpired` path for confirmed 401 responses from authenticated APIs. Clear local auth directly, without entering the save-before-logout flow or issuing recursive logout requests. Do not claim expired-session edits were saved.
+- [x] Chat follows this order: acquire lock, include pending rename, capture/drain saves, verify latest persistence, send `/api/chat`, apply response, release lock. Send no chat request after failed persistence.
+- [x] Keep mutations and logout locked for the whole save-wait/chat cycle. Friendly backend replies with `board: null` and rejected requests must both release the lock.
+- [x] Apply a returned AI board to both displayed state and the saved checkpoint. Do not issue a redundant PUT because the backend already saved it.
+- [x] Explicit logout follows the same lock/checkpoint flow and calls `/api/logout` only after successful persistence. Update `onLogout` to return a promise that the board can await and handle.
+- [x] Keep the board mounted with a visible error if saving or explicit logout fails. Clear local auth only after a successful logout response.
+- [x] Add a separate `onSessionExpired` path for confirmed 401 responses from authenticated APIs. Clear local auth directly, without entering the save-before-logout flow or issuing recursive logout requests. Do not claim expired-session edits were saved.
 
 ### Authentication requests and UI
 
-- [ ] Apply the existing `ApiError` convention to unsuccessful auth responses while retaining ordinary network errors for component handling.
-- [ ] `/api/me`: only 401 returns signed-out state. Show a visible session-check/loading state; network/server failures show a connection error with a reload instruction.
-- [ ] Login: distinguish invalid credentials (401) from network/server errors. Catch rejections, retain entered values and permit resubmission.
-- [ ] Logout: inspect the response status, catch errors and retain signed-in UI when explicit logout fails.
+- [x] Apply the existing `ApiError` convention to unsuccessful auth responses while retaining ordinary network errors for component handling.
+- [x] `/api/me`: only 401 returns signed-out state. Show a visible session-check/loading state; network/server failures show a connection error with a reload instruction.
+- [x] Login: distinguish invalid credentials (401) from network/server errors. Catch rejections, retain entered values and permit resubmission.
+- [x] Logout: inspect the response status, catch errors and retain signed-in UI when explicit logout fails.
 
 **Tests:** use deferred promises or intercepted requests; run browser tests only after Part 1.
 
-- [ ] Hold the first of two queued edits, start chat and verify no chat request starts before both saves succeed. Verify the server receives the latest board before chat.
-- [ ] Repeat the two-edit scenario with logout; both edits persist before the logout request and remain after signing in again.
-- [ ] Verify every mutation path, open form, rename blur and Retry save is blocked throughout chat/logout. Repeated chat/logout attempts send no duplicate request; blocked retries enqueue no PUT.
-- [ ] Fail the latest PUT and verify chat/logout sends no dependent request, local changes remain visible and a save error appears.
-- [ ] Retry the latest board successfully and verify chat/logout becomes available and includes all retained changes. Also verify recovery through a later successful full-board edit.
-- [ ] Start chat/logout with a column rename awaiting blur; the title reaches the stored board before the dependent request and no late blur save occurs.
-- [ ] Verify chat success, reply-only success, friendly backend failure and network failure all release locks. Applying an AI board sends no redundant PUT.
-- [ ] Return 401 during board loading/saving/chat and verify session expiry does not recurse into logout or wait on the failed queue.
-- [ ] Reject `/api/me`, `/api/login` and `/api/logout` fetches, and return 500 for each. Require visible errors, no unhandled rejection and accurate auth state.
-- [ ] Preserve existing login/logout, CRUD and persistence-after-reload coverage. Run frontend unit tests and lint.
+- [x] Hold the first of two queued edits, start chat and verify no chat request starts before both saves succeed. Verify the server receives the latest board before chat.
+- [x] Repeat the two-edit scenario with logout; both edits persist before the logout request and remain after signing in again.
+- [x] Verify every mutation path, open form, rename blur and Retry save is blocked throughout chat/logout. Repeated chat/logout attempts send no duplicate request; blocked retries enqueue no PUT.
+- [x] Fail the latest PUT and verify chat/logout sends no dependent request, local changes remain visible and a save error appears.
+- [x] Retry the latest board successfully and verify chat/logout becomes available and includes all retained changes. Also verify recovery through a later successful full-board edit.
+- [x] Start chat/logout with a column rename awaiting blur; the title reaches the stored board before the dependent request and no late blur save occurs.
+- [x] Verify chat success, reply-only success, friendly backend failure and network failure all release locks. Applying an AI board sends no redundant PUT.
+- [x] Return 401 during board loading/saving/chat and verify session expiry does not recurse into logout or wait on the failed queue.
+- [x] Reject `/api/me`, `/api/login` and `/api/logout` fetches, and return 500 for each. Require visible errors, no unhandled rejection and accurate auth state.
+- [x] Preserve existing login/logout, CRUD and persistence-after-reload coverage. Run frontend unit tests and lint.
 
 **Success criteria:** queued edits persist before chat/logout; failed saves prevent dependent operations and recover through Retry save; board mutations remain locked through the complete operation; authentication errors leave an accurate, actionable UI. No normal single-tab AI/save/logout sequence discards acknowledged edits.
 
-- [ ] Tests completed successfully; record deferred-request and failure-path results below.
+- [x] Tests completed successfully; record deferred-request and failure-path results below.
+
+
+### Implementation and verification record - 11 October 2026
+
+Status: Part 2 complete. Application changes, local verification and fresh static Docker integration passed; the user confirmed manual test-resource cleanup.
+
+The baseline regressions failed as expected: a failed save still permitted chat, and HTTP 500 from session checking/login/logout resolved as null, false and success. The source confirmed that a swallowed save rejection was mistaken for acknowledgment, controls remained mutable during chat, and logout bypassed persistence/status validation.
+
+Implemented immutable latest/acknowledged/enqueued snapshots, serialized saves, guarded manual retry, and a synchronous operation lock across the save checkpoint and dependent request. Pending renames join the checkpoint once. Disabled controls, guarded callbacks and invalidated drags prevent later enrollment. Drafts remain in their forms; open card editors refuse chat until saved/canceled. Returned AI boards are acknowledged without PUT. Explicit logout waits for persistence and its successful response; protected 401 expires directly. Per-effect/request lifetime markers ignore obsolete responses and unstarted jobs, including Strict Mode cleanup. Session checking and login now display accurate pending/error states and permit recovery.
+
+| Verification | Result |
+| --- | --- |
+| Frontend `npm run test:unit` | 73 passed across seven files, including 28 controlled board lifecycle cases. |
+| `npm run lint` and `npx tsc --noEmit` | Passed. Test globals/matcher declarations were added to the existing setup after type checking demonstrated their absence. |
+| `npm run build` | Passed; current source exported to static frontend files. |
+| Ordinary `npm run test:e2e` | 30 passed in Chromium against owned development servers and a fresh disposable database; 18 browser regressions added to the original 12. |
+| `npm run test:e2e:infra` | Eight passed, preserving Part 1 isolation/consent checks. |
+| Backend `uv run --no-env-file pytest -q -p no:cacheprovider -k 'not test_live_'` with workspace cache/basetemp | 45 passed, four live-provider tests deselected; includes the repository character-policy check. |
+| Fresh static Docker image and external E2E | User built/started the isolated image; all 30 Chromium tests passed against its static frontend served by FastAPI in 19.6 seconds. |
+| Disposable Docker resource cleanup | User confirmed removal of the test container, volume and image using the supplied commands. |
+
+Deferred tests prove `PUT 1 -> PUT 2 -> chat/logout`, with two distinct column edits present in the stored board before the dependent request. Controls remain locked in both phases, and same-tick competing events cannot mutate/enroll before React renders disabled state. Failed latest saves block both operations; failed/manual retries retain edits; later full-board success recovers earlier failure, while older success cannot acknowledge a newer snapshot. Save recovery leaves unrelated chat/auth errors intact.
+
+Browser gates release successful saves to the real disposable backend and inspect its board. Reload or re-login retains both edits. Mocked AI fixtures persist their board before replying; only browser PUTs count toward the no-redundant-save assertion. Tests cover focused rename/late blur, add/editor drafts, active pointer release after unlock, network/server auth failures, friendly/rejected chat and direct expiry on load/save/chat. Unit tests also cover late save/chat success or 401 after remount and obsolete Strict Mode load/session responses.
+
+No Docker lifecycle command or real AI request was issued by the agent. Manual fresh-build/start/test/cleanup instructions are in [Part2_Docker_Verification.md](Part2_Docker_Verification.md). Existing real `pm-app`/`pm-data` resources were not test targets. Already accepted server writes and concurrent tabs remain outside the frontend lifetime/lock guarantee.
+
+Docker verification used image `sha256:59b55e20acaacc6736efb0773ca7e67871720976cc71b596958d02cb6900debb`, created at `2026-10-11T16:39:50.776417212Z`, matching the running container and `pm-app-part2-manual-20261011:latest` tag. Read-only inspection confirmed `127.0.0.1:18084 -> 8000/tcp` and only `pm-data-part2-manual-20261011` mounted at `/app/data`; health returned `status: ok`. External mode started no development servers and allocated no local E2E database. All chat calls were intercepted. No real app container or data volume was used by the suite.
+
+- [x] Fresh disposable static container passes the complete browser suite.
+- [x] User confirms removal of the Part 2 test container, volume and image.
+
+Cleanup is recorded from the user's confirmation. The agent issued no further Docker command after confirmation, avoiding an unnecessary engine wake-up. Part 2 is complete against its stated success criteria. The normal application still needs a separate manual deployment to receive these changes; testing used only the disposable instance.
 
 ---
 

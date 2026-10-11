@@ -27,8 +27,8 @@ const savedBoards = (fetchMock: ReturnType<typeof mockApi>): BoardData[] =>
 
 const lastSaved = (fetchMock: ReturnType<typeof mockApi>) => savedBoards(fetchMock).at(-1)!;
 
-const renderBoard = async (onLogout = () => {}) => {
-  render(<KanbanBoard onLogout={onLogout} />);
+const renderBoard = async (onLogout = async () => {}, onSessionExpired = () => {}) => {
+  render(<KanbanBoard onLogout={onLogout} onSessionExpired={onSessionExpired} />);
   await screen.findAllByTestId(/column-/i);
 };
 
@@ -41,7 +41,7 @@ describe("KanbanBoard", () => {
 
   it("shows a loading state, then the board from the API", async () => {
     const fetchMock = mockApi();
-    render(<KanbanBoard onLogout={() => {}} />);
+    render(<KanbanBoard onLogout={async () => {}} onSessionExpired={() => {}} />);
     expect(screen.getByText("Loading board...")).toBeInTheDocument();
     expect(await screen.findAllByTestId(/column-/i)).toHaveLength(5);
     expect(fetchMock).toHaveBeenCalledWith("/api/board");
@@ -127,25 +127,29 @@ describe("KanbanBoard", () => {
 
   it("calls onLogout from the header button", async () => {
     mockApi();
-    const onLogout = vi.fn();
+    const onLogout = vi.fn(async () => {});
     await renderBoard(onLogout);
     await userEvent.click(screen.getByRole("button", { name: /log out/i }));
     expect(onLogout).toHaveBeenCalled();
   });
 
-  it("logs out when the session has expired on load", async () => {
+  it("expires the session directly on load", async () => {
     mockApi({ boardStatus: 401 });
     const onLogout = vi.fn();
-    render(<KanbanBoard onLogout={onLogout} />);
-    await waitFor(() => expect(onLogout).toHaveBeenCalled());
+    const onSessionExpired = vi.fn();
+    render(<KanbanBoard onLogout={onLogout} onSessionExpired={onSessionExpired} />);
+    await waitFor(() => expect(onSessionExpired).toHaveBeenCalledOnce());
+    expect(onLogout).not.toHaveBeenCalled();
   });
 
-  it("logs out when a save returns 401", async () => {
+  it("expires the session directly when a save returns 401", async () => {
     mockApi({ saveStatus: 401 });
     const onLogout = vi.fn();
-    await renderBoard(onLogout);
+    const onSessionExpired = vi.fn();
+    await renderBoard(onLogout, onSessionExpired);
     await userEvent.click(screen.getByRole("button", { name: /delete align roadmap themes/i }));
-    await waitFor(() => expect(onLogout).toHaveBeenCalled());
+    await waitFor(() => expect(onSessionExpired).toHaveBeenCalledOnce());
+    expect(onLogout).not.toHaveBeenCalled();
   });
 
   it("shows an error when a save fails", async () => {
@@ -153,6 +157,17 @@ describe("KanbanBoard", () => {
     await renderBoard();
     await userEvent.click(screen.getByRole("button", { name: /delete align roadmap themes/i }));
     expect(await screen.findByText(/could not reach the server/i)).toBeInTheDocument();
+  });
+
+  it("does not send chat after the latest save failed", async () => {
+    const fetchMock = mockApi({ saveStatus: 500 });
+    await renderBoard();
+    await userEvent.click(screen.getByRole("button", { name: /delete align roadmap themes/i }));
+    await screen.findByText(/could not reach the server/i);
+    await userEvent.type(screen.getByLabelText("Chat message"), "Move a card");
+    await userEvent.click(screen.getByRole("button", { name: "Send" }));
+    expect(await screen.findByText(/message was not sent/i)).toBeInTheDocument();
+    expect(fetchMock.mock.calls.some(([url]) => url === "/api/chat")).toBe(false);
   });
 
   it("shows the board returned by the AI without saving it again", async () => {

@@ -16,6 +16,8 @@ test("chat reply with a board updates the board without reload", async ({ page }
   const requests: unknown[] = [];
   await page.route("**/api/chat", async (route) => {
     requests.push(route.request().postDataJSON());
+    const saved = await page.request.put("/api/board", { data: aiBoard });
+    expect(saved.ok()).toBe(true);
     await route.fulfill({ json: { reply: "Added a card and moved one to Done.", board: aiBoard } });
   });
 

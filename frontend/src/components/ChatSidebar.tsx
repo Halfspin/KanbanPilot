@@ -1,19 +1,22 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import clsx from "clsx";
 import type { ChatMessage } from "@/lib/api";
+import { BoardOperationError } from "@/lib/boardOperation";
 
 type ChatSidebarProps = {
   // Resolves with the assistant's reply; rejects if the request failed.
   onSend: (message: string, history: ChatMessage[]) => Promise<string>;
+  disabled?: boolean;
 };
 
-export const ChatSidebar = ({ onSend }: ChatSidebarProps) => {
+export const ChatSidebar = ({ onSend, disabled = false }: ChatSidebarProps) => {
   const [isOpen, setIsOpen] = useState(true);
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [input, setInput] = useState("");
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState("");
   const listRef = useRef<HTMLDivElement>(null);
+  const pendingRef = useRef(false);
 
   useEffect(() => {
     if (listRef.current) {
@@ -24,10 +27,11 @@ export const ChatSidebar = ({ onSend }: ChatSidebarProps) => {
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     const message = input.trim();
-    if (!message || isLoading) {
+    if (!message || disabled || pendingRef.current) {
       return;
     }
     const history = messages;
+    pendingRef.current = true;
     setMessages([...history, { role: "user", content: message }]);
     setInput("");
     setError("");
@@ -35,9 +39,10 @@ export const ChatSidebar = ({ onSend }: ChatSidebarProps) => {
     try {
       const reply = await onSend(message, history);
       setMessages((prev) => [...prev, { role: "assistant", content: reply }]);
-    } catch {
-      setError("Could not reach the server. Please try again.");
+    } catch (failure) {
+      setError(failure instanceof BoardOperationError ? failure.message : "Could not reach the server. Please try again.");
     } finally {
+      pendingRef.current = false;
       setIsLoading(false);
     }
   };
@@ -116,12 +121,12 @@ export const ChatSidebar = ({ onSend }: ChatSidebarProps) => {
           onChange={(event) => setInput(event.target.value)}
           aria-label="Chat message"
           placeholder="Ask the AI..."
-          disabled={isLoading}
+          disabled={disabled || isLoading}
           className="min-w-0 flex-1 rounded-xl border border-[var(--stroke)] bg-white px-3 py-2 text-sm text-[var(--navy-dark)] outline-none transition focus:border-[var(--primary-blue)] disabled:opacity-60"
         />
         <button
           type="submit"
-          disabled={isLoading || !input.trim()}
+          disabled={disabled || isLoading || !input.trim()}
           className="rounded-full bg-[var(--secondary-purple)] px-4 py-2 text-xs font-semibold uppercase tracking-wide text-white transition hover:brightness-110 disabled:opacity-50"
         >
           Send

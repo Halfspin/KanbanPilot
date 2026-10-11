@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
   DndContext,
   DragOverlay,
@@ -16,15 +16,34 @@ import { KanbanCardPreview } from "@/components/KanbanCardPreview";
 import { ChatSidebar } from "@/components/ChatSidebar";
 import { ApiError, getBoard, saveBoard, sendChat, type ChatMessage } from "@/lib/api";
 import { createId, moveCard, type BoardData } from "@/lib/kanban";
+import { BoardOperationError } from "@/lib/boardOperation";
+
+type Lifetime = { active: boolean };
+type Operation = "chat" | "logout";
 
 type KanbanBoardProps = {
-  onLogout: () => void;
+  onLogout: () => Promise<void>;
+  onSessionExpired: () => void;
 };
 
-export const KanbanBoard = ({ onLogout }: KanbanBoardProps) => {
+export const KanbanBoard = ({ onLogout, onSessionExpired }: KanbanBoardProps) => {
   const [board, setBoard] = useState<BoardData | null>(null);
   const [activeCardId, setActiveCardId] = useState<string | null>(null);
-  const [error, setError] = useState("");
+  const [loadError, setLoadError] = useState("");
+  const [saveError, setSaveError] = useState("");
+  const [authError, setAuthError] = useState("");
+  const [operation, setOperation] = useState<Operation | null>(null);
+  const [operationStatus, setOperationStatus] = useState("");
+  const [pendingSaves, setPendingSaves] = useState(0);
+  const [expired, setExpired] = useState(false);
+  const lifetime = useRef<Lifetime | null>(null);
+  const latestBoard = useRef<BoardData | null>(null);
+  const acknowledgedBoard = useRef<BoardData | null>(null);
+  const lastEnqueuedBoard = useRef<BoardData | null>(null);
+  const operationRef = useRef<Operation | null>(null);
+  const pendingSavesRef = useRef(0);
+  const editingCards = useRef(new Set<string>());
+  const activeDrag = useRef<string | null>(null);
   // Saves run one after another so an older board never overwrites a newer one.
   const saveQueue = useRef(Promise.resolve());
 
@@ -34,76 +53,139 @@ export const KanbanBoard = ({ onLogout }: KanbanBoardProps) => {
     })
   );
 
-  const handleFailure = (failure: unknown) => {
-    if (failure instanceof ApiError && failure.status === 401) {
-      onLogout();
-      return;
-    }
-    setError("Could not reach the server. Reload to see the saved board.");
-  };
+  const expireSession = useCallback((owner: Lifetime, failure: unknown) => {
+    if (!owner.active || !(failure instanceof ApiError) || failure.status !== 401) return false;
+    owner.active = false;
+    setExpired(true);
+    onSessionExpired();
+    return true;
+  }, [onSessionExpired]);
 
   useEffect(() => {
-    getBoard().then(setBoard).catch(handleFailure);
-    // Load once on mount.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+    // Each setup owns a fresh marker, including Strict Mode's second setup.
+    const owner = { active: true };
+    lifetime.current = owner;
+    getBoard().then((loaded) => {
+      if (!owner.active) return;
+      latestBoard.current = acknowledgedBoard.current = lastEnqueuedBoard.current = loaded;
+      setBoard(loaded);
+    }).catch((failure) => {
+      if (!owner.active || expireSession(owner, failure)) return;
+      setLoadError("Could not load the board. Reload to try again.");
+    });
+    return () => { owner.active = false; };
+  }, [expireSession]);
+
+  const canMutate = useCallback(() => Boolean(lifetime.current?.active && !operationRef.current), []);
+  const handleEditingChange = useCallback((cardId: string, editing: boolean) => {
+    if (editing && !canMutate()) return false;
+    if (editing) editingCards.current.add(cardId);
+    else editingCards.current.delete(cardId);
+    return true;
+  }, [canMutate]);
 
   if (!board) {
     return (
       <main className="flex min-h-screen items-center justify-center">
         <p className="text-sm font-semibold text-[var(--gray-text)]">
-          {error || "Loading board..."}
+          {loadError || (expired ? "Your session expired. Sign in again." : "Loading board...")}
         </p>
       </main>
     );
   }
 
-  const persist = (next: BoardData) => {
-    saveQueue.current = saveQueue.current.then(() => saveBoard(next)).catch(handleFailure);
+  // Only checkpoint preparation may enroll a save while an operation owns the lock.
+  const persist = (next: BoardData, owner: Lifetime) => {
+    lastEnqueuedBoard.current = next;
+    pendingSavesRef.current += 1;
+    setPendingSaves(pendingSavesRef.current);
+    saveQueue.current = saveQueue.current.then(async () => {
+      if (!owner.active) return;
+      try {
+        await saveBoard(next);
+        if (!owner.active) return;
+        acknowledgedBoard.current = next;
+        if (latestBoard.current === next) setSaveError("");
+      } catch (failure) {
+        if (!owner.active || expireSession(owner, failure)) return;
+        setSaveError("Could not reach the server to save your changes. Retry save, or reload to return to stored data and lose unsaved edits.");
+      } finally {
+        if (owner.active) {
+          pendingSavesRef.current -= 1;
+          setPendingSaves(pendingSavesRef.current);
+        }
+      }
+    });
   };
 
   const update = (next: BoardData) => {
+    if (!canMutate()) return false;
+    latestBoard.current = next;
     setBoard(next);
-    persist(next);
+    persist(next, lifetime.current!);
+    return true;
+  };
+
+  const savePendingRename = () => {
+    const next = latestBoard.current;
+    if (!canMutate() || !next || next === lastEnqueuedBoard.current || next === acknowledgedBoard.current) return;
+    persist(next, lifetime.current!);
+  };
+
+  const retrySave = () => {
+    const next = latestBoard.current;
+    if (!canMutate() || pendingSavesRef.current || !next || next === acknowledgedBoard.current) return;
+    persist(next, lifetime.current!);
   };
 
   const handleDragStart = (event: DragStartEvent) => {
-    setActiveCardId(event.active.id as string);
+    if (!canMutate()) return;
+    activeDrag.current = event.active.id as string;
+    setActiveCardId(activeDrag.current);
   };
 
   const handleDragEnd = (event: DragEndEvent) => {
     const { active, over } = event;
+    const validDrag = activeDrag.current === active.id;
+    activeDrag.current = null;
     setActiveCardId(null);
 
-    if (!over || active.id === over.id) {
+    if (!canMutate() || !validDrag || !over || active.id === over.id) {
       return;
     }
 
+    const current = latestBoard.current!;
     update({
-      ...board,
-      columns: moveCard(board.columns, active.id as string, over.id as string),
+      ...current,
+      columns: moveCard(current.columns, active.id as string, over.id as string),
     });
   };
 
   // Typing only updates the screen; the title is saved when the input loses focus.
   const handleRenameColumn = (columnId: string, title: string) => {
-    setBoard({
-      ...board,
-      columns: board.columns.map((column) =>
+    if (!canMutate()) return;
+    const current = latestBoard.current!;
+    const next = {
+      ...current,
+      columns: current.columns.map((column) =>
         column.id === columnId ? { ...column, title } : column
       ),
-    });
+    };
+    latestBoard.current = next;
+    setBoard(next);
   };
 
   const handleAddCard = (columnId: string, title: string, details: string) => {
+    if (!canMutate()) return false;
+    const current = latestBoard.current!;
     const id = createId("card");
-    update({
-      ...board,
+    return update({
+      ...current,
       cards: {
-        ...board.cards,
+        ...current.cards,
         [id]: { id, title, details: details || "No details yet." },
       },
-      columns: board.columns.map((column) =>
+      columns: current.columns.map((column) =>
         column.id === columnId
           ? { ...column, cardIds: [...column.cardIds, id] }
           : column
@@ -112,22 +194,26 @@ export const KanbanBoard = ({ onLogout }: KanbanBoardProps) => {
   };
 
   const handleEditCard = (cardId: string, title: string, details: string) => {
-    update({
-      ...board,
+    if (!canMutate()) return false;
+    const current = latestBoard.current!;
+    return update({
+      ...current,
       cards: {
-        ...board.cards,
+        ...current.cards,
         [cardId]: { id: cardId, title, details: details || "No details yet." },
       },
     });
   };
 
   const handleDeleteCard = (columnId: string, cardId: string) => {
+    if (!canMutate()) return;
+    const current = latestBoard.current!;
     update({
-      ...board,
+      ...current,
       cards: Object.fromEntries(
-        Object.entries(board.cards).filter(([id]) => id !== cardId)
+        Object.entries(current.cards).filter(([id]) => id !== cardId)
       ),
-      columns: board.columns.map((column) =>
+      columns: current.columns.map((column) =>
         column.id === columnId
           ? { ...column, cardIds: column.cardIds.filter((id) => id !== cardId) }
           : column
@@ -135,25 +221,75 @@ export const KanbanBoard = ({ onLogout }: KanbanBoardProps) => {
     });
   };
 
-  // The backend saves any board the AI returns; here we only show it.
+  const acquireOperation = (kind: Operation) => {
+    const owner = lifetime.current!;
+    if (!owner.active || operationRef.current) throw new BoardOperationError("Another operation is in progress. Please wait.");
+    operationRef.current = kind;
+    setOperation(kind);
+    activeDrag.current = null;
+    setActiveCardId(null);
+    return owner;
+  };
+
+  const checkpoint = async (kind: Operation, owner: Lifetime) => {
+    setOperationStatus(kind === "chat" ? "Saving changes before chat..." : "Saving changes before signing out...");
+    const snapshot = latestBoard.current!;
+    if (snapshot !== acknowledgedBoard.current && snapshot !== lastEnqueuedBoard.current) persist(snapshot, owner);
+    const capturedQueue = saveQueue.current;
+    await capturedQueue;
+    if (!owner.active) throw new BoardOperationError("Your session ended. Unsaved changes were not confirmed saved.");
+    if (acknowledgedBoard.current !== snapshot) {
+      throw new BoardOperationError(kind === "chat" ? "Your message was not sent. Retry save before using chat." : "You are still signed in. Retry save before signing out.");
+    }
+  };
+
+  const releaseOperation = (owner: Lifetime) => {
+    if (!owner.active) return;
+    operationRef.current = null;
+    setOperation(null);
+    setOperationStatus("");
+  };
+
   const handleChat = async (message: string, history: ChatMessage[]) => {
-    // Let pending saves land first so the AI sees the current board.
-    await saveQueue.current;
+    const owner = acquireOperation("chat");
     try {
+      if (editingCards.current.size) throw new BoardOperationError("Save or cancel the open card edit before using chat.");
+      await checkpoint("chat", owner);
+      setOperationStatus("Waiting for the assistant...");
       const result = await sendChat(message, history);
+      if (!owner.active) throw new BoardOperationError("Your session ended.");
       if (result.board) {
+        // The backend already persisted the returned AI board.
+        latestBoard.current = acknowledgedBoard.current = lastEnqueuedBoard.current = result.board;
         setBoard(result.board);
+        setSaveError("");
       }
       return result.reply;
     } catch (failure) {
-      if (failure instanceof ApiError && failure.status === 401) {
-        onLogout();
-      }
+      expireSession(owner, failure);
       throw failure;
+    } finally {
+      releaseOperation(owner);
+    }
+  };
+
+  const handleLogout = async () => {
+    if (!canMutate()) return;
+    const owner = acquireOperation("logout");
+    setAuthError("");
+    try {
+      await checkpoint("logout", owner);
+      setOperationStatus("Signing out...");
+      await onLogout();
+    } catch (failure) {
+      if (owner.active) setAuthError(failure instanceof BoardOperationError ? failure.message : "Could not sign out. Your board is still open. Please try again.");
+    } finally {
+      releaseOperation(owner);
     }
   };
 
   const activeCard = activeCardId ? board.cards[activeCardId] : null;
+  const disabled = operation !== null || expired;
 
   return (
     <div className="relative flex flex-col overflow-clip lg:flex-row">
@@ -178,7 +314,8 @@ export const KanbanBoard = ({ onLogout }: KanbanBoardProps) => {
             <div className="flex flex-col items-end gap-3">
               <button
                 type="button"
-                onClick={onLogout}
+                onClick={handleLogout}
+                disabled={disabled}
                 className="rounded-full border border-[var(--stroke)] px-4 py-2 text-xs font-semibold uppercase tracking-wide text-[var(--gray-text)] transition hover:text-[var(--navy-dark)]"
               >
                 Log out
@@ -206,20 +343,28 @@ export const KanbanBoard = ({ onLogout }: KanbanBoardProps) => {
           </div>
         </header>
 
-        {error && (
+        {saveError && (
+          <div className="rounded-2xl border border-[var(--secondary-purple)] bg-white px-5 py-3 text-sm text-[var(--secondary-purple)]">
+            <p role="status">{saveError}</p>
+            <button type="button" onClick={retrySave} disabled={disabled || pendingSaves > 0} className="mt-2 rounded-full bg-[var(--secondary-purple)] px-4 py-2 font-semibold text-white disabled:opacity-50">Retry save</button>
+          </div>
+        )}
+        {authError && (
           <p
             role="status"
             className="rounded-2xl border border-[var(--secondary-purple)] bg-white px-5 py-3 text-sm font-semibold text-[var(--secondary-purple)]"
           >
-            {error}
+            {authError}
           </p>
         )}
+        {operationStatus && <p role="status" className="text-sm font-semibold text-[var(--primary-blue)]">{operationStatus}</p>}
 
         <DndContext
           sensors={sensors}
           collisionDetection={closestCorners}
           onDragStart={handleDragStart}
           onDragEnd={handleDragEnd}
+          onDragCancel={() => { activeDrag.current = null; setActiveCardId(null); }}
         >
           <section className="grid auto-cols-[minmax(180px,1fr)] grid-flow-col gap-6 overflow-x-auto pb-2">
             {board.columns.map((column) => (
@@ -228,10 +373,13 @@ export const KanbanBoard = ({ onLogout }: KanbanBoardProps) => {
                 column={column}
                 cards={column.cardIds.map((cardId) => board.cards[cardId])}
                 onRename={handleRenameColumn}
-                onRenameDone={() => persist(board)}
+                onRenameDone={savePendingRename}
                 onAddCard={handleAddCard}
                 onDeleteCard={handleDeleteCard}
                 onEditCard={handleEditCard}
+                disabled={disabled}
+                canMutate={canMutate}
+                onEditingChange={handleEditingChange}
               />
             ))}
           </section>
@@ -244,7 +392,7 @@ export const KanbanBoard = ({ onLogout }: KanbanBoardProps) => {
           </DragOverlay>
         </DndContext>
       </main>
-      <ChatSidebar onSend={handleChat} />
+      <ChatSidebar onSend={handleChat} disabled={disabled} />
     </div>
   );
 };

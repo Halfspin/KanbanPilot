@@ -188,7 +188,7 @@ Part 1 is complete only when those behaviors are implemented and demonstrated. T
 
 ## Part 2: Reliable saves, chat, logout and authentication
 
-Prepared on 11 October 2026. Status: proposed implementation; no application changes or browser tests have been performed for this section.
+Prepared on 11 October 2026. Execution update: Part 2 complete. Application changes, unit tests, isolated development-browser verification and fresh static Docker verification passed; the user confirmed manual test-resource cleanup. See the execution record in [PLAN_V2.md](PLAN_V2.md) and [manual Docker instructions](Part2_Docker_Verification.md). The design below records the original implementation approach.
 
 This implements the design of Part 2 in [PLAN_V2.md](PLAN_V2.md) and Batch 2 in [Implementation_Strategy.md](Implementation_Strategy.md), addressing CR-01, CR-03, CR-04 and CR-07 in [Code_Review.md](Code_Review.md). Keep the architecture and product scope in [PLAN.md](PLAN.md). The V2 requirement for a manual save retry takes precedence over the review comment proposing reload alone.
 
@@ -359,18 +359,18 @@ After focused checks pass, I would run:
 
 Record actual commands, results, request ordering, failure/retry outcomes and unavailable checks under Part 2 in `PLAN_V2.md`. Update frontend guidance to match the implemented result. Keep original MVP results historical; this plan does not itself close any finding.
 
-- [ ] The latest visible board is distinguished from the last acknowledged snapshot; queue settlement alone cannot authorize an operation.
-- [ ] Failed saves preserve edits, block chat/logout and recover through manual retry or a later successful full-board save.
-- [ ] One synchronous lock covers both the checkpoint wait and dependent request, including every mutation/enrollment entry point.
-- [ ] Pending renames reach the checkpoint; late blur cannot enroll another save.
-- [ ] Drafts are not silently submitted or cleared; open card editors receive the documented chat preflight.
-- [ ] Returned AI boards are recorded as saved without a redundant PUT; every chat result releases the lock.
-- [ ] Explicit logout changes auth only after acknowledged persistence and a successful logout response.
-- [ ] Confirmed expiry takes a separate immediate path; obsolete/unstarted work cannot affect a new session.
-- [ ] Session-check, login and logout failures have visible, accurate recovery states with no unhandled rejection.
-- [ ] Focused and isolated integration evidence is recorded, and unavailable checks remain explicitly unchecked.
+- [x] The latest visible board is distinguished from the last acknowledged snapshot; queue settlement alone cannot authorize an operation.
+- [x] Failed saves preserve edits, block chat/logout and recover through manual retry or a later successful full-board save.
+- [x] One synchronous lock covers both the checkpoint wait and dependent request, including every mutation/enrollment entry point.
+- [x] Pending renames reach the checkpoint; late blur cannot enroll another save.
+- [x] Drafts are not silently submitted or cleared; open card editors receive the documented chat preflight.
+- [x] Returned AI boards are recorded as saved without a redundant PUT; every chat result releases the lock.
+- [x] Explicit logout changes auth only after acknowledged persistence and a successful logout response.
+- [x] Confirmed expiry takes a separate immediate path; obsolete/unstarted work cannot affect a new session.
+- [x] Session-check, login and logout failures have visible, accurate recovery states with no unhandled rejection.
+- [x] Focused and isolated integration evidence is recorded, and unavailable checks remain explicitly unchecked. Local and fresh Docker evidence and the user's cleanup confirmation are recorded in PLAN_V2.md.
 
-Part 2 is complete only after these behaviors are implemented and demonstrated. This section describes the proposed work; application code and remediation status remain unchanged.
+Part 2's behaviors have been implemented and demonstrated locally and against the fresh static Docker image. The user confirmed manual test-resource cleanup; Part 2 is complete.
 
 ---
 

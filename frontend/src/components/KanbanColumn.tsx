@@ -10,9 +10,12 @@ type KanbanColumnProps = {
   cards: Card[];
   onRename: (columnId: string, title: string) => void;
   onRenameDone: () => void;
-  onAddCard: (columnId: string, title: string, details: string) => void;
+  onAddCard: (columnId: string, title: string, details: string) => boolean;
   onDeleteCard: (columnId: string, cardId: string) => void;
-  onEditCard: (cardId: string, title: string, details: string) => void;
+  onEditCard: (cardId: string, title: string, details: string) => boolean;
+  disabled: boolean;
+  canMutate: () => boolean;
+  onEditingChange: (cardId: string, editing: boolean) => boolean;
 };
 
 export const KanbanColumn = ({
@@ -23,8 +26,11 @@ export const KanbanColumn = ({
   onAddCard,
   onDeleteCard,
   onEditCard,
+  disabled,
+  canMutate,
+  onEditingChange,
 }: KanbanColumnProps) => {
-  const { setNodeRef, isOver } = useDroppable({ id: column.id });
+  const { setNodeRef, isOver } = useDroppable({ id: column.id, disabled });
 
   return (
     <section
@@ -45,8 +51,9 @@ export const KanbanColumn = ({
           </div>
           <input
             value={column.title}
-            onChange={(event) => onRename(column.id, event.target.value)}
-            onBlur={onRenameDone}
+            onChange={(event) => { if (canMutate()) onRename(column.id, event.target.value); }}
+            onBlur={() => { if (canMutate()) onRenameDone(); }}
+            disabled={disabled}
             className="mt-3 w-full bg-transparent font-display text-lg font-semibold text-[var(--navy-dark)] outline-none"
             aria-label="Column title"
           />
@@ -60,6 +67,9 @@ export const KanbanColumn = ({
               card={card}
               onDelete={(cardId) => onDeleteCard(column.id, cardId)}
               onEdit={onEditCard}
+              disabled={disabled}
+              canMutate={canMutate}
+              onEditingChange={onEditingChange}
             />
           ))}
         </SortableContext>
@@ -71,6 +81,8 @@ export const KanbanColumn = ({
       </div>
       <NewCardForm
         onAdd={(title, details) => onAddCard(column.id, title, details)}
+        disabled={disabled}
+        canMutate={canMutate}
       />
     </section>
   );

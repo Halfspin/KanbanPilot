@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import { useSortable } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
 import clsx from "clsx";
@@ -7,16 +7,21 @@ import type { Card } from "@/lib/kanban";
 type KanbanCardProps = {
   card: Card;
   onDelete: (cardId: string) => void;
-  onEdit: (cardId: string, title: string, details: string) => void;
+  onEdit: (cardId: string, title: string, details: string) => boolean;
+  disabled: boolean;
+  canMutate: () => boolean;
+  onEditingChange: (cardId: string, editing: boolean) => boolean;
 };
 
-export const KanbanCard = ({ card, onDelete, onEdit }: KanbanCardProps) => {
+export const KanbanCard = ({ card, onDelete, onEdit, disabled, canMutate, onEditingChange }: KanbanCardProps) => {
   const [isEditing, setIsEditing] = useState(false);
   const [title, setTitle] = useState(card.title);
   const [details, setDetails] = useState(card.details);
 
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } =
-    useSortable({ id: card.id });
+    useSortable({ id: card.id, disabled: disabled || isEditing });
+
+  useEffect(() => () => { onEditingChange(card.id, false); }, [card.id, onEditingChange]);
 
   const style = {
     transform: CSS.Transform.toString(transform),
@@ -24,6 +29,7 @@ export const KanbanCard = ({ card, onDelete, onEdit }: KanbanCardProps) => {
   };
 
   const startEditing = () => {
+    if (!canMutate() || !onEditingChange(card.id, true)) return;
     setTitle(card.title);
     setDetails(card.details);
     setIsEditing(true);
@@ -31,10 +37,17 @@ export const KanbanCard = ({ card, onDelete, onEdit }: KanbanCardProps) => {
 
   const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    if (!title.trim()) {
+    if (!canMutate() || !title.trim()) {
       return;
     }
-    onEdit(card.id, title.trim(), details.trim());
+    if (!onEdit(card.id, title.trim(), details.trim())) return;
+    onEditingChange(card.id, false);
+    setIsEditing(false);
+  };
+
+  const cancelEditing = () => {
+    if (!canMutate()) return;
+    onEditingChange(card.id, false);
     setIsEditing(false);
   };
 
@@ -54,14 +67,16 @@ export const KanbanCard = ({ card, onDelete, onEdit }: KanbanCardProps) => {
         <form onSubmit={handleSubmit} className="space-y-3">
           <input
             value={title}
-            onChange={(event) => setTitle(event.target.value)}
+            onChange={(event) => { if (canMutate()) setTitle(event.target.value); }}
+            disabled={disabled}
             aria-label="Card title"
             className="w-full rounded-xl border border-[var(--stroke)] bg-white px-3 py-2 text-sm font-medium text-[var(--navy-dark)] outline-none transition focus:border-[var(--primary-blue)]"
             required
           />
           <textarea
             value={details}
-            onChange={(event) => setDetails(event.target.value)}
+            onChange={(event) => { if (canMutate()) setDetails(event.target.value); }}
+            disabled={disabled}
             aria-label="Card details"
             rows={3}
             className="w-full resize-none rounded-xl border border-[var(--stroke)] bg-white px-3 py-2 text-sm text-[var(--gray-text)] outline-none transition focus:border-[var(--primary-blue)]"
@@ -69,13 +84,15 @@ export const KanbanCard = ({ card, onDelete, onEdit }: KanbanCardProps) => {
           <div className="flex items-center gap-2">
             <button
               type="submit"
+              disabled={disabled}
               className="rounded-full bg-[var(--secondary-purple)] px-4 py-2 text-xs font-semibold uppercase tracking-wide text-white transition hover:brightness-110"
             >
               Save
             </button>
             <button
               type="button"
-              onClick={() => setIsEditing(false)}
+              onClick={cancelEditing}
+              disabled={disabled}
               className="rounded-full border border-[var(--stroke)] px-3 py-2 text-xs font-semibold uppercase tracking-wide text-[var(--gray-text)] transition hover:text-[var(--navy-dark)]"
             >
               Cancel
@@ -96,6 +113,7 @@ export const KanbanCard = ({ card, onDelete, onEdit }: KanbanCardProps) => {
             <button
               type="button"
               onClick={startEditing}
+              disabled={disabled}
               className="rounded-full border border-transparent px-2 py-1 text-xs font-semibold text-[var(--primary-blue)] transition hover:border-[var(--stroke)]"
               aria-label={`Edit ${card.title}`}
             >
@@ -103,7 +121,8 @@ export const KanbanCard = ({ card, onDelete, onEdit }: KanbanCardProps) => {
             </button>
             <button
               type="button"
-              onClick={() => onDelete(card.id)}
+              onClick={() => { if (canMutate()) onDelete(card.id); }}
+              disabled={disabled}
               className="rounded-full border border-transparent px-2 py-1 text-xs font-semibold text-[var(--gray-text)] transition hover:border-[var(--stroke)] hover:text-[var(--navy-dark)]"
               aria-label={`Delete ${card.title}`}
             >
