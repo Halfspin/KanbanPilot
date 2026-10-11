@@ -1,0 +1,307 @@
+# Project Plan V2
+
+Remediation plan prepared on 11 October 2026 against commit `d95174f3e526384322e948f1102098c211640bfe`.
+
+This document is the implementation checklist for Codex and Claude. It translates [Implementation_Strategy.md](Implementation_Strategy.md) into project parts and addresses all 13 findings in [Code_Review.md](Code_Review.md). [PLAN.md](PLAN.md) records the original MVP design and completed work; its checked items do not establish completion of this plan.
+
+Each part lists its goal, files, implementation checklist, tests and success criteria. All remediation starts unchecked. Check off an item only after implementing and verifying it. Record actual commands, results and remaining limitations under that part; leave unavailable required checks unchecked with a reason.
+
+## Execution instructions
+
+- Read root and applicable directory `AGENTS.md` files before editing. Inspect the working tree and preserve existing user changes.
+- Work in the listed order. Finish Part 1 before running any E2E tests. Keep Part 2's lifecycle changes together and Part 3's dependency update separate so failures have an identifiable cause.
+- Confirm each defect through the relevant source path or a focused regression before fixing it. Identify the root cause of failures before changing code; do not guess.
+- Use the smallest change that meets the stated behavior. Reuse existing components, save serialization, validation and error handling.
+- Coordinate file ownership if Codex, Claude or subagents work concurrently. One agent should own the shared board/auth lifecycle changes.
+- Use deferred promises or intercepted requests for asynchronous regressions. Avoid timing sleeps and tests that only mirror implementation details.
+- Run focused checks during each part, then the integrated checks in Part 6. Historical review results are context, not new validation evidence.
+- Ordinary tests use mocks and disposable data. From `backend/`, run `uv run pytest -k "not test_live_"` without loading `.env`. Every new provider test must retain the `test_live_` prefix; optional live checks are selected separately.
+
+## Key decisions
+
+- **Architecture:** retain static Next.js export served at `/` by FastAPI, Python dependencies managed with uv, and the single multi-stage Docker image. Keep development API rewrites.
+- **Database and product scope:** retain SQLite whole-board `BoardData` JSON, one board per user and the seeded `user` / `password` login. Column ids and order remain fixed; titles can be renamed. No schema migration or new account/multi-board feature is required.
+- **Persistence:** saves remain serialized. The latest visible board is saved only when that snapshot has been acknowledged by the backend; a settled promise queue alone is insufficient.
+- **Chat/logout:** one board-owned operation lock protects the complete persistence checkpoint and dependent request. All mutation/save entry points obey it. Failed saves retain local changes and offer one manual retry.
+- **AI:** retain OpenRouter, `openai/gpt-oss-120b`, Structured Outputs, `AIBoard` conversion and the current provider exclusion. A returned AI board is already persisted by the backend.
+- **Testing:** own the E2E servers and temporary database. Container checks use a separate image/container/test volume, preserving the developer's `pm-app`, `pm-data` and development databases.
+- **Libraries and UI:** verify current stable library releases when implementing. Preserve the approved colors and existing UI structure. Dependency versions quoted in the review are not upgrade pins.
+
+## Notes and risks
+
+- The frontend lock protects one user in one tab. Concurrent tabs and direct API clients can still overwrite whole boards; backend revisions and AI operations remain future scope.
+- Structural validation cannot prove that the AI changed only the requested content. Preserve instructions to leave unrelated content unchanged.
+- `next/font/google` needs network access during the frontend build. Keep this documented requirement; diagnose a font-download failure as an environment issue before changing application code.
+- The start scripts replace `pm-app`; do not invoke them against the developer's running application during verification. Use disposable test resources.
+- An external E2E target opt-in acknowledges a destructive board reset. It does not establish that the instance is disposable; select a disposable target deliberately.
+- Optional live AI results and native platform checks must be recorded separately. A skipped check is not evidence that the behavior works.
+
+---
+
+## Part 1: Local deployment and isolated E2E tests
+
+**Goal:** restrict the app's published port to localhost and prevent browser tests from replacing real project data.
+
+**Findings:** CR-02 (P1), CR-05 (P2).
+
+**Files:** `scripts/start.sh`, `scripts/start.ps1`, `frontend/playwright.config.ts`, minimal E2E setup/cleanup if needed, `frontend/tests/helpers.ts` if the guard belongs there, and E2E guidance in `frontend/AGENTS.md`.
+
+- [x] Change the shell publish argument to `127.0.0.1:${PORT}:8000` and the PowerShell argument to `127.0.0.1:${port}:8000`. Retain default/custom ports and the persistent production volume. Keep uvicorn listening on `0.0.0.0` inside the container.
+- [x] Allocate one fresh temporary directory per E2E invocation. Pass an absolute `DB_PATH` inside it to the backend server; retain `workers: 1` because the tests share one board within that run.
+- [x] Set `reuseExistingServer: false` for both backend and frontend. An occupied port must fail visibly rather than attach to an unrelated service.
+- [x] Stop owned servers before deleting the temporary directory, including on Windows. Clean up resources after successful and failed runs.
+- [x] When `E2E_BASE_URL` is supplied, require `E2E_ALLOW_BOARD_RESET=1` before any test request or reset. Reject configuration without the flag. Retain external URL support for a deliberately selected disposable container.
+- [x] Document the disposable-target requirement, reset opt-in and ordinary isolated test workflow.
+
+**Tests:**
+
+- [x] Both PowerShell scripts parse; both shell scripts pass shell syntax checks where a shell is available.
+- [x] A separately named test container publishes to `127.0.0.1`, supports localhost browser/API access and honors a custom host port.
+- [x] Ordinary E2E runs against its own temporary database and starts both owned servers.
+- [x] An independent development-fixture database containing a sentinel board is unchanged after E2E. Do not create the sentinel by modifying the user's real board.
+- [x] Occupied backend and frontend ports each cause a clear startup failure.
+- [x] An external URL without reset opt-in is rejected before any request; an opted-in disposable instance permits the suite.
+- [x] Temporary database cleanup occurs after owned servers stop, including the failed-run path.
+
+**Success criteria:** local deployment uses a loopback binding, and ordinary browser tests cannot attach to existing services or overwrite a development board. The external reset requires deliberate opt-in. Real application resources remain untouched.
+
+**Result:** passed. Loopback bindings were inspected on the normal and disposable containers; occupied-port regressions rejected server reuse; the independent development database remained unchanged; external targets required exact reset consent; and browser tests used only the separate test volume. The user confirmed removal of the disposable resources after validation.
+
+- [x] Tests completed successfully; record results and platform limitations below.
+
+### Execution evidence (11 October 2026, complete)
+
+- Implemented the loopback publish arguments, the Node E2E wrapper and its npm entry point, early configuration guards, explicit server working directories and database overrides, and updated frontend/script guidance. The backend test command uses `uv run --no-env-file` and empty provider-key overrides.
+- `npm run test:e2e:infra`: 8 passed on Windows with Node 26.3.0. Disposable subprocess fixtures verify fresh absolute paths with spaces, literal argument forwarding, inherited database preservation, failure exit codes, cleanup after child teardown and exact external consent. The added real-CLI regression verifies direct configuration rejection for missing/relative database paths and absent/incorrect external consent, without starting servers.
+- `npm run lint`: passed. `npm run test:unit`: 23 passed. From `backend/`, `uv run --no-env-file pytest -q -p no:cacheprovider -k "not test_live_" --basetemp F:\AIProjects\vibe\pm\.cache\part1-pytest`: 45 passed, 4 live tests deselected; includes the no-emoji check. `UV_CACHE_DIR` points at the repository's ignored cache.
+- A counting HTTP fixture received zero requests in six rejected external-target invocations: wrapper and direct Playwright CLI, each without consent or with `0`/`true`. The occupied-backend-port fixture also caused a visible startup failure and retained its service while the owned directory was removed. Additional real-server evidence follows below.
+- Docker container checks were initially unavailable. The Docker Desktop/WSL logs repeated `CreateVm/HCS/0x800705aa` while bootstrapping `docker-desktop` and mounting its data disk, before the application container started. A targeted Docker Desktop restart did not recover the engine; the failed startup was stopped. Memory snapshots did not establish the underlying resource shortage, so no host memory/pagefile settings were changed. The subsequent user-operated runtime check is recorded below.
+- Both PowerShell scripts passed AST parsing; both shell scripts passed Git for Windows `sh -n`. Harmless Docker stubs executing both start scripts verified default `127.0.0.1:8080:8000` and custom `127.0.0.1:18086:8000` arguments, with the existing production volume and other arguments retained. Native Mac/Linux execution remains unverified.
+- Real Windows checks in `.cache/verify-part1-real.mjs` passed: 12 ordinary Chromium tests, a separate filtered card-add run, an intentionally failing browser assertion, and backend/frontend startup failures. Each run used a distinct path under `.cache/part1-real-DKty5K/temporary runs with spaces/`; the created database was observed during started-server runs, both owned ports were released and the directory was removed after CLI completion. The independent SQLite sentinel database's SHA-256 remained identical after every run. Logs and `report.json` remain in that ignored evidence directory.
+- Both occupied-port regressions passed with natural teardown and preserved fixture services; six external-consent regressions received zero target requests. Evidence: `.cache/part1-verification/evidence.json`. The first sandbox run denied `taskkill` access to its own server tree; the verified tree was cleaned up, then all real-server checks ran with the required Windows process permissions. No application workaround was added for that sandbox restriction.
+- `npm run build` passed. An opted-in disposable FastAPI instance serving the fresh static export at `127.0.0.1:18084` passed all 12 Chromium tests through `npm run test:e2e`. External mode allocated no local E2E database and left its target running; its creator then removed the owned server/database. Chat requests were mocked. Evidence: `.cache/part1-verification/static-external-evidence.json`. This verifies external mode, but does not replace the required Docker port-binding check.
+- Windows terminal interruption remains unverified: interrupting an npm invocation through the tool's PowerShell pseudoterminal released both server ports but retained its run directory. A subsequent direct-wrapper fixture reached its deliberate timeout, removed its directory and released ports; it did not establish Ctrl+C behavior. Do not treat those observations as a passing orderly-interruption check. The retained owned path was `.cache/part1-interrupt/pm-e2e-gPAmxu`; it was subsequently removed after verifying server shutdown. Forced console/process termination cannot guarantee asynchronous cleanup. Frontend guidance records this limitation.
+- The empty `E2E_BASE_URL` case was normalized to ordinary mode consistently. A real-CLI configuration-listing check confirmed the loopback base URL, one worker and all 12 tests; missing/relative direct database paths were rejected. Infrastructure tests and lint passed again after this correction; the documentation no-emoji check also passed.
+
+### Docker recurrence audit (11 October 2026)
+
+Times below are local Europe/Budapest (UTC+02:00), taken from Docker host logs. The user reported recovery before the second attempt.
+
+| Time | Verified event |
+| --- | --- |
+| 13:53:35 | Original WSL `CreateVm/HCS/0x800705aa` startup failure, before any application/container test run. |
+| Around 14:00 | Targeted Docker Desktop recovery restart reproduced the startup failure. Its failed attempt was subsequently stopped. |
+| 14:19:43 | Docker's WSL bootstrap successfully started after the user's recovery; read-only resource checks confirmed engine 29.8.2, no `pm-app` container, unchanged `pm-data` creation time and unchanged `pm-app` image id. |
+| 14:25:48 | Docker's own idle handler logged `stopping VM`, then `VM stopped` and `idle: shutdown`. |
+| 16:32:55.185 | Docker logged `idle -> busy` for a `moby-client ... /grpc` request and began starting its VM. This aligns with the attempted `docker build -t pm-app-part1-e2e-20261011 .`. |
+| 16:32:55.528–.610 | Data-disk attachment and WSL bootstrap failed at `CreateVm/HCS/0x800705aa`, before the build could execute inside the VM. |
+
+The build request likely triggered the failing idle wake-up; this is not evidence that application code or a running frontend build exhausted Docker's resources. The exact resource rejected by HCS remains unknown. Later readings showed roughly 38 GiB available physical memory and 32 GiB free virtual memory, which cannot prove conditions at the failed allocation. No task-owned Docker/build/E2E process was active during the audit. Further Docker builds/restarts are withheld while this recurrence is investigated. The production start/stop scripts were not executed against real Docker resources.
+
+Following the user's subsequent recovery and request for greater care, Docker start/stop and other lifecycle operations are manual for this session. The remaining runtime check uses [Part1_Docker_Verification.md](Part1_Docker_Verification.md): the user starts a disposable container from a separate tag of the existing `pm-app` image, on loopback port 18084 with a fresh test volume. The agent waits for confirmed readiness before inspection/browser tests, then asks the user to stop and remove only those test resources. No fresh Docker build is required for this runtime check. The container/image names match for clarity; their names need not match for Docker to associate a container with its image.
+
+After the user confirmed `pm-app` running on port 8080, a health GET returned `{"status":"ok"}` and read-only inspection confirmed `127.0.0.1:8080:8000`, volume `pm-data:/app/data`, and the same image id for its container and `pm-app:latest`: `sha256:727e6344c40af70e92142ca8f46532fcb279103b6bd4e90e182493b4058a901d`. This is the user's recreated normal app, and no board tests were sent to it. The proposed manual test container and volume were both absent, and port 18084 refused connections; creation/readiness remains a user-operated step.
+
+### User-operated Docker runtime verification
+
+The user subsequently created the disposable container and confirmed its health endpoint. Read-only inspection established:
+
+- Container and image tag: `pm-app-part1-manual-20261011` / `pm-app-part1-manual-20261011:latest`.
+- Image id: `sha256:727e6344c40af70e92142ca8f46532fcb279103b6bd4e90e182493b4058a901d`, matching the user's existing `pm-app` image through a separate tag; no additional build was performed.
+- Published port: container `8000/tcp` mapped to host `127.0.0.1:18084`.
+- Database mount: only `pm-data-part1-manual-20261011:/app/data`.
+
+From `frontend/`, `E2E_BASE_URL=http://127.0.0.1:18084` and `E2E_ALLOW_BOARD_RESET=1` with `npm run test:e2e -- --reporter=line --output <evidence>/results`: **12 passed in 8.7 seconds**, exit 0. There were zero `pm-e2e-*` directories and zero local `app.db` files under the owned temporary root. Evidence is in `.cache/part1-container-a42d5e97023f4b1eb3fa1d1e21eade40/` (`suite.log`, `report.json`, results). The suite used browser-intercepted chat responses, without live provider calls.
+
+Both the test container and normal `pm-app` remained running with their original image ids, mappings and separate volume mounts after the suite. Both health endpoints returned `{"status":"ok"}`. Only the disposable target received browser test resets. The user subsequently confirmed removal of the test container, test volume and test image tag using the supplied cleanup commands. Cleanup is recorded from that confirmation; no further Docker wake-up or lifecycle request was made by the agent. The cleanup commands retain the normal `pm-app` and `pm-data`.
+
+Part 1 is complete against its stated success criteria. The recorded limits remain: Windows console Ctrl+C cleanup and native Mac/Linux execution are unverified, and the Docker runtime check reused the user's existing image instead of performing a fresh Docker build. These are not reported as passing checks.
+
+---
+
+## Part 2: Reliable saves, chat, logout and authentication
+
+**Goal:** prevent lost edits during AI requests and logout, and make save/authentication failures visible and recoverable.
+
+**Findings:** CR-01 (P1), CR-03 (P2), CR-04 (P2), CR-07 (P2).
+
+**Files:** `frontend/src/components/KanbanBoard.tsx`, `KanbanColumn.tsx`, `KanbanCard.tsx`, `NewCardForm.tsx`, `ChatSidebar.tsx`, `LoginForm.tsx`, `frontend/src/app/page.tsx`, `frontend/src/lib/api.ts`, relevant unit tests and isolated browser regressions.
+
+### Persistence state
+
+- [ ] Retain serialized whole-board saves. Track the latest visible board snapshot and the latest acknowledged snapshot, or an equivalent explicit success result.
+- [ ] Record failures independently of queue settlement. Clear a save error only after the complete latest visible board has been saved successfully.
+- [ ] Treat an earlier failed save followed by a successful later full-board save as recovered when that later snapshot contains the current changes.
+- [ ] Add one **Retry save** action to the existing error area. Save the latest board through the existing queue and retain local edits if it fails. Keep reload as an explicit return to stored data, explaining that unsaved edits will be lost.
+- [ ] Keep save, chat and authentication errors distinct so recovery from one does not hide another failure.
+
+### Operation lock and save checkpoint
+
+- [ ] Add a board-owned pending-operation state for chat/logout, with a synchronous guard acquired before the first asynchronous wait. Reject repeated or competing operation attempts.
+- [ ] Pass a disabled prop through the existing column/card/new-card/chat components. Lock drag, rename, add, edit, delete, existing open forms, submissions and **Retry save**; guard callbacks and relevant drag hooks as well as controls.
+- [ ] Include any pending column rename in the save checkpoint before capturing the queue. Its value already changes before blur; disabling the input must not lose that rename or let a delayed blur append a save after the checkpoint.
+- [ ] Freeze all UI-driven persistence enrollment once the checkpoint is captured. Let captured saves finish, but permit no new save enrollment from mutation callbacks, Retry save or rename blur until the operation settles.
+- [ ] Preserve unsubmitted card/add form drafts without automatically submitting them.
+- [ ] Drain the frozen queue and check the latest persistence outcome after awaiting it. Do not use an error/state value captured before the wait as proof of success.
+- [ ] Show a brief status for the lock, using the existing color scheme. Release it in `finally` on every success and failure path.
+
+### Chat and logout flows
+
+- [ ] Chat follows this order: acquire lock, include pending rename, capture/drain saves, verify latest persistence, send `/api/chat`, apply response, release lock. Send no chat request after failed persistence.
+- [ ] Keep mutations and logout locked for the whole save-wait/chat cycle. Friendly backend replies with `board: null` and rejected requests must both release the lock.
+- [ ] Apply a returned AI board to both displayed state and the saved checkpoint. Do not issue a redundant PUT because the backend already saved it.
+- [ ] Explicit logout follows the same lock/checkpoint flow and calls `/api/logout` only after successful persistence. Update `onLogout` to return a promise that the board can await and handle.
+- [ ] Keep the board mounted with a visible error if saving or explicit logout fails. Clear local auth only after a successful logout response.
+- [ ] Add a separate `onSessionExpired` path for confirmed 401 responses from authenticated APIs. Clear local auth directly, without entering the save-before-logout flow or issuing recursive logout requests. Do not claim expired-session edits were saved.
+
+### Authentication requests and UI
+
+- [ ] Apply the existing `ApiError` convention to unsuccessful auth responses while retaining ordinary network errors for component handling.
+- [ ] `/api/me`: only 401 returns signed-out state. Show a visible session-check/loading state; network/server failures show a connection error with a reload instruction.
+- [ ] Login: distinguish invalid credentials (401) from network/server errors. Catch rejections, retain entered values and permit resubmission.
+- [ ] Logout: inspect the response status, catch errors and retain signed-in UI when explicit logout fails.
+
+**Tests:** use deferred promises or intercepted requests; run browser tests only after Part 1.
+
+- [ ] Hold the first of two queued edits, start chat and verify no chat request starts before both saves succeed. Verify the server receives the latest board before chat.
+- [ ] Repeat the two-edit scenario with logout; both edits persist before the logout request and remain after signing in again.
+- [ ] Verify every mutation path, open form, rename blur and Retry save is blocked throughout chat/logout. Repeated chat/logout attempts send no duplicate request; blocked retries enqueue no PUT.
+- [ ] Fail the latest PUT and verify chat/logout sends no dependent request, local changes remain visible and a save error appears.
+- [ ] Retry the latest board successfully and verify chat/logout becomes available and includes all retained changes. Also verify recovery through a later successful full-board edit.
+- [ ] Start chat/logout with a column rename awaiting blur; the title reaches the stored board before the dependent request and no late blur save occurs.
+- [ ] Verify chat success, reply-only success, friendly backend failure and network failure all release locks. Applying an AI board sends no redundant PUT.
+- [ ] Return 401 during board loading/saving/chat and verify session expiry does not recurse into logout or wait on the failed queue.
+- [ ] Reject `/api/me`, `/api/login` and `/api/logout` fetches, and return 500 for each. Require visible errors, no unhandled rejection and accurate auth state.
+- [ ] Preserve existing login/logout, CRUD and persistence-after-reload coverage. Run frontend unit tests and lint.
+
+**Success criteria:** queued edits persist before chat/logout; failed saves prevent dependent operations and recover through Retry save; board mutations remain locked through the complete operation; authentication errors leave an accurate, actionable UI. No normal single-tab AI/save/logout sequence discards acknowledged edits.
+
+- [ ] Tests completed successfully; record deferred-request and failure-path results below.
+
+---
+
+## Part 3: Current frontend dependencies
+
+**Goal:** update frontend dependencies against current stable releases and security fixes while preserving the static frontend architecture.
+
+**Finding:** CR-06 (P2).
+
+**Files:** `frontend/package.json`, `frontend/package-lock.json` and configuration only where a verified migration requires it.
+
+- [ ] Run `npm outdated`, inspect registry metadata and run `npm audit`. Record the date, current versions and relevant advisories; verify official migration, peer dependency and Node requirements.
+- [ ] Select current stable releases at execution time. Do not copy historical version suggestions from the review as upgrade pins.
+- [ ] Update Next.js with matching `eslint-config-next`, React with React DOM, and Vitest with matching coverage plus compatible Vite/plugin dependencies. Review other direct dependencies against AGENTS.md's current-library requirement.
+- [ ] Regenerate the lockfile through npm. Avoid forced audit fixes and manual lockfile edits.
+- [ ] Retain static export, development rewrites and the FastAPI boundary; adjust only configuration required by the selected releases.
+- [ ] Assess remaining advisory dependency paths and applicability to development/build tools versus the Python/static runtime. Record any remaining advisory's evidence and remediation status below.
+
+**Tests:**
+
+- [ ] Clean `npm ci` succeeds with the updated lockfile, including the Node 24 Docker frontend stage.
+- [ ] `npm run test:unit`, `npm run lint` and `npm run build` pass from `frontend/`.
+- [ ] Isolated container E2E passes with the updated static export and mocked chat.
+- [ ] Rerun the audit; every remaining advisory has an evidence-backed disposition rather than unexplained suppression.
+
+**Success criteria:** the frontend uses verified current stable dependencies with reproducible locked installation, and all application checks pass. Remaining advisories have documented applicability and resolution status.
+
+- [ ] Tests completed successfully; record versions, audit results and migration changes below.
+
+---
+
+## Part 4: Backend validation and AI response rules
+
+**Goal:** reject invalid board ids, enforce the assistant reply policy, permit legitimate empty boards and handle missing AI configuration safely.
+
+**Findings:** CR-08 (P2), CR-10 (P2), CR-11 (P3), CR-12 (P3).
+
+**Files:** `backend/app/models.py`, `backend/app/ai.py`, `backend/app/main.py`, one small shared character-policy helper if needed, `backend/tests/test_board.py`, `test_ai.py` and `test_no_emojis.py`.
+
+- [ ] Add a disjoint-id check to `BoardData.check_cards`: no card id may equal a column id. Reuse `AIBoard.to_board()`'s existing `BoardData` construction to enforce the same rule for AI responses.
+- [ ] Move the repository's existing prohibited-character definition into a small shared helper and use it in both the repository scan and runtime assistant reply stripping.
+- [ ] Sanitize only assistant replies before returning them. Preserve ordinary text, user messages, card titles and details; use escaped Unicode code points in test source.
+- [ ] Replace the blanket prohibition on empty `cards` with instructions to preserve cards the user did not request deleting. Explicitly allow zero cards after deleting the final card while retaining the fixed columns and empty `cardIds`.
+- [ ] Preserve the current provider exclusion unless new evidence establishes a reason to change it.
+- [ ] Check `OPENROUTER_API_KEY` for missing or empty values before constructing the SDK client; raise `ValueError("OPENROUTER_API_KEY is not set")` and pass only a verified explicit key to `OpenAI`.
+- [ ] Use the existing route catch/logging and friendly `board: null` response for configuration failure. Keep non-AI board/auth workflows available. Do not introduce an application-wide startup failure or a broad exception catch.
+
+**Tests:**
+
+- [ ] A colliding PUT returns 422 and leaves the stored board unchanged; valid ids still succeed.
+- [ ] Colliding mocked AI output produces the existing friendly failure and does not save a board.
+- [ ] Mocked prohibited assistant characters do not reach the client; normal reply text and permitted user/card content remain intact.
+- [ ] A mocked final-card deletion persists a valid empty board with all fixed columns retained; unrelated cards remain unchanged in ordinary deletion scenarios.
+- [ ] Missing and empty OpenRouter keys each produce the supported failure with a dummy `OPENAI_API_KEY` present. Assert the SDK client is not constructed, no provider request occurs and the board is unchanged.
+- [ ] Board/auth routes still work without AI configuration. Existing malformed-board and provider-error tests remain passing.
+- [ ] Run `uv run pytest -k "not test_live_"` from `backend/`, including the repository no-emoji test.
+- [ ] Record whether an optional `test_live_` final-card scenario was run or skipped; its result does not replace mocked regression coverage.
+
+**Success criteria:** both board input paths enforce id separation; assistant replies comply with the character policy without altering user content; deleting the final card is supported; absent AI configuration neither leaks a fallback credential nor prevents board use.
+
+- [ ] Required tests completed successfully; record optional live-test status separately below.
+
+---
+
+## Part 5: Keyboard card movement
+
+**Goal:** allow keyboard users to reorder and move cards, with the same persistence and operation locks as pointer users.
+
+**Finding:** CR-09 (P2).
+
+**Files:** `frontend/src/components/KanbanBoard.tsx`, card activation handling if needed, and `frontend/tests/kanban.spec.ts`.
+
+- [ ] Register `KeyboardSensor` with `sortableKeyboardCoordinates` alongside `PointerSensor`, using the API supported by the installed packages.
+- [ ] Add drag-cancellation cleanup so Escape clears active-card/overlay state without saving.
+- [ ] Verify the stock helper in this board's actual layout. Add a small board-aware coordinate getter only if focused tests demonstrate a failure.
+- [ ] Preserve normal Space/Enter behavior in nested edit/delete controls and form inputs. Keyboard dragging must obey Part 2's lock and persistence guards.
+
+**Tests:**
+
+- [ ] Keyboard-only within-column reorder sends the correct PUT payload and persists after reload.
+- [ ] Keyboard-only cross-column movement works for populated and empty destination columns and persists after reload.
+- [ ] Movement remains usable when horizontal scrolling is required.
+- [ ] Escape cancels the drag, clears the overlay, leaves the board unchanged and sends no PUT.
+- [ ] Nested buttons and editing inputs remain usable; pending chat/logout prevents keyboard mutation.
+- [ ] Existing pointer movement still passes. Run frontend unit tests and the focused isolated browser suite.
+
+**Success criteria:** keyboard users can move and reorder cards reliably in the rendered layout, save the result and cancel without mutation. Pointer behavior and data-loss protections remain intact.
+
+- [ ] Tests completed successfully; record layout cases and any coordinate-getter change below.
+
+---
+
+## Part 6: Documentation and integrated verification
+
+**Goal:** make setup and database guidance accurate and verify the complete remediation against the original MVP requirements.
+
+**Finding:** CR-13 (P3), plus final validation of CR-01 through CR-12.
+
+**Files:** root `README.md`, `frontend/README.md`, `docs/DATABASE.md`, relevant `AGENTS.md` files, `docs/FUTUREWORK.md` and this plan's progress records.
+
+- [ ] Add `user` / `password` to the root README; remove the unsupported ownership/assignment claim and describe movement among fixed, renameable columns. Keep the README minimal.
+- [ ] Add backend and frontend startup commands with working directories to the frontend README. Use `127.0.0.1:8000` for the default development rewrite target and distinguish it from E2E's isolated backend port.
+- [ ] Correct `docs/DATABASE.md`: Pydantic enforces structural/disjoint-id rules; route-level `same_columns` compares fixed column ids and order.
+- [ ] Explain that future multiple boards also require board identifiers in queries, routes and UI selection; dropping `UNIQUE user_id` is insufficient.
+- [ ] Update frontend/backend/script guidance to describe the implemented lifecycle, test isolation and non-live default command.
+- [ ] After verification, mark the single-tab overwrite issue in `docs/FUTUREWORK.md` as addressed and retain the concurrent-client limitation.
+- [ ] Record implementation and validation progress in `PLAN_V2.md`. Retain `PLAN.md` as historical design and `Implementation_Strategy.md` as decision rationale.
+
+**Tests:** run the integrated suite once focused checks pass, repeating only when subsequent changes or unresolved failures justify it.
+
+- [ ] Backend: from `backend/`, `uv run pytest -k "not test_live_"` passes, including the no-emoji scan. Do not load `.env` for ordinary regressions.
+- [ ] Frontend: from `frontend/`, `npm run test:unit`, `npm run lint` and `npm run build` pass.
+- [ ] Browser: ordinary `npm run test:e2e` passes with owned development servers and a fresh database.
+- [ ] Container: build a distinct test image and run isolated E2E against its FastAPI-served static frontend with external reset opt-in and mocked chat.
+- [ ] Persistence: verify login works and board changes survive replacement of disposable containers sharing only a test volume. Confirm loopback publishing and default/custom host-port settings.
+- [ ] Setup: follow the documented steps in an isolated checkout/test instance and sign in. Validate scripts on available platforms; record unavailable native platform workflows explicitly.
+- [ ] Dependencies: record the final audit, locked install/build result and remaining advisory dispositions.
+- [ ] Optional live AI: record selected create/edit/move/final-card scenarios or a clear skipped status, using temporary data and `test_live_` names. Keep provider results separate from deterministic checks.
+- [ ] Confirm all 13 findings map to implemented changes and acceptance evidence in Parts 1-6. A disabled button, settled queue or historical passing suite alone does not close a finding.
+- [ ] Remove only test-created resources after stopping owned services; preserve real databases, `pm-app` and `pm-data`.
+
+**Success criteria:** all required checks pass, each finding has a verified fix, documentation matches actual behavior, and the original login/Kanban/AI/local-container workflows remain working. Optional or unavailable checks have explicit status and scope.
+
+- [ ] Remediation completed successfully; record final results and remaining limitations below.
+
+---
+
+Future changes to concurrent-client handling, account management, multiple boards, offline fonts or the AI board protocol remain separate work. Complete this plan within the approved MVP architecture and scope.

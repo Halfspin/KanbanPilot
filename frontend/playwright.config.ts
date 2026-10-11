@@ -1,9 +1,19 @@
 import { defineConfig, devices } from "@playwright/test";
+import { isAbsolute, resolve } from "node:path";
 
-// Set E2E_BASE_URL (e.g. http://localhost:8080) to test a running container
-// instead of starting the dev server and backend.
-const baseURL = process.env.E2E_BASE_URL;
+// External tests intentionally reset a disposable target's board.
+const baseURL = process.env.E2E_BASE_URL || undefined;
+const testDb = process.env.E2E_DB_PATH;
 const backendPort = 8001;
+
+if (baseURL && process.env.E2E_ALLOW_BOARD_RESET !== "1") {
+  throw new Error(
+    "External E2E tests replace the target board. Use a disposable instance and set E2E_ALLOW_BOARD_RESET=1."
+  );
+}
+if (!baseURL && (!testDb || !isAbsolute(testDb))) {
+  throw new Error("Run isolated E2E tests with npm run test:e2e; an absolute E2E_DB_PATH is required.");
+}
 
 export default defineConfig({
   testDir: "./tests",
@@ -21,16 +31,19 @@ export default defineConfig({
     ? undefined
     : [
         {
-          command: `uv run --directory ../backend uvicorn app.main:app --port ${backendPort}`,
+          command: `uv run --no-env-file uvicorn app.main:app --host 127.0.0.1 --port ${backendPort}`,
+          cwd: resolve(__dirname, "../backend"),
           url: `http://127.0.0.1:${backendPort}/api/health`,
-          reuseExistingServer: true,
+          env: { DB_PATH: testDb!, OPENROUTER_API_KEY: "", OPENAI_API_KEY: "" },
+          reuseExistingServer: false,
           timeout: 120_000,
         },
         {
           command: "npm run dev -- --hostname 127.0.0.1 --port 3000",
+          cwd: __dirname,
           url: "http://127.0.0.1:3000",
           env: { BACKEND_URL: `http://127.0.0.1:${backendPort}` },
-          reuseExistingServer: true,
+          reuseExistingServer: false,
           timeout: 120_000,
         },
       ],

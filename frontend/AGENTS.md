@@ -40,5 +40,31 @@ Column order is the order of `columns`; card order within a column is `cardIds`.
 
 ## Tests
 
+- Infrastructure (Node's built-in test runner): `npm run test:e2e:infra` checks temporary-directory ownership, CLI arguments, failure cleanup, external consent and direct-CLI configuration guards without starting application servers.
 - Unit (Vitest + Testing Library, jsdom): `src/lib/kanban.test.ts`, `src/components/KanbanBoard.test.tsx`, `src/components/LoginForm.test.tsx`, `src/components/ChatSidebar.test.tsx` (`onSend` mocked; board and login tests stub `fetch`, board tests assert the `PUT` and `/api/chat` payloads). jsdom lacks `Element.scrollTo`, so the chat list scrolls by setting `scrollTop`. dnd-kit renders a hidden `role="status"` live region, so locate messages by text. Run `npm run test:unit`.
-- E2E (Playwright, Chromium): `tests/auth.spec.ts`, `tests/kanban.spec.ts` (checks each change survives a reload), `tests/chat.spec.ts` (`/api/chat` mocked with `page.route`; the board updates without a reload). `tests/helpers.ts` `signInWithSeedBoard` signs in and resets the `user` board to `seedBoard` via `PUT /api/board`. Tests share the one `user` board, so `workers: 1`. Running against the container overwrites its `user` board. Run `npm run test:e2e`; it starts the backend on 127.0.0.1:8001 (via `uv`) and `next dev` on 127.0.0.1:3000 with `BACKEND_URL` pointing at it. Next.js renders its own hidden `role="alert"` route announcer, so locate the login error by text, not role. Set `E2E_BASE_URL` (e.g. `http://localhost:8080`) to test a running container instead; no dev server is started then.
+- E2E (Playwright, Chromium): `tests/auth.spec.ts`, `tests/kanban.spec.ts` (checks each change survives a reload), `tests/chat.spec.ts` (`/api/chat` mocked with `page.route`; no live provider request is needed). `tests/helpers.ts` `signInWithSeedBoard` signs in and replaces the `user` board with `seedBoard` via `PUT /api/board`. Tests share that board within one run, so `workers: 1`. Next.js renders its own hidden `role="alert"` route announcer, so locate the login error by text, not role.
+
+Run E2E from `frontend/` through the npm wrapper, including filtered selections:
+
+```text
+npm run test:e2e
+npm run test:e2e -- -g "adds a card"
+```
+
+`scripts/run-e2e.mjs` owns a fresh temporary directory for every ordinary invocation and passes its absolute database path as `E2E_DB_PATH`. Playwright uses that path as the backend's `DB_PATH`, overriding inherited development paths. It starts FastAPI on `127.0.0.1:8001` and Next.js on `127.0.0.1:3000`, with `BACKEND_URL` pointing at the owned backend. Both servers have `reuseExistingServer: false`; occupied ports fail instead of attaching to another app. After Playwright stops its owned servers and its CLI closes, the wrapper removes only its run directory, on successful and failed runs. Direct `npx playwright test` in ordinary mode fails without the wrapper's absolute internal path; use the npm entry point rather than supplying a development database.
+
+For external mode, deliberately choose a disposable instance and set both `E2E_BASE_URL` and exactly `E2E_ALLOW_BOARD_RESET=1`. Without that exact flag, the wrapper and configuration reject the target before any request. The flag permits destructive board resets; it does not establish that an instance is disposable. Do not target the developer's normal app or volume. For example, in PowerShell:
+
+```powershell
+$env:E2E_BASE_URL = "http://127.0.0.1:18084"
+$env:E2E_ALLOW_BOARD_RESET = "1"
+try { npm run test:e2e }
+finally {
+    Remove-Item Env:E2E_BASE_URL -ErrorAction SilentlyContinue
+    Remove-Item Env:E2E_ALLOW_BOARD_RESET -ErrorAction SilentlyContinue
+}
+```
+
+On Mac/Linux, use `E2E_BASE_URL=http://127.0.0.1:18084 E2E_ALLOW_BOARD_RESET=1 npm run test:e2e`. External mode starts no local servers, allocates no local test database, and removes no external resources; their creator owns cleanup. Keep deterministic checks independent of the real `.env` and provider keys.
+
+Windows console Ctrl+C cleanup has not been established: a PowerShell pseudoterminal interruption stopped the owned servers but retained its reported temporary directory. Normal success, test failure and server-startup failure cleanup passed. Forced process/console termination or power loss can bypass asynchronous cleanup; identify any retained directory by the runner's printed path.

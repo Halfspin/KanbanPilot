@@ -1,8 +1,8 @@
 import { expect, type Page } from "@playwright/test";
 import { seedBoard } from "../src/test/seedBoard";
 
-// Signs in and resets the `user` board to the seed board. Note: this overwrites
-// the stored board, including when running against the container.
+// Replaces the `user` board with seed data. Ordinary runs use the wrapper's
+// temporary database; external runs require an opted-in disposable target.
 export const signInWithSeedBoard = async (page: Page) => {
   await page.goto("/");
   await page.getByLabel("Username").fill("user");
