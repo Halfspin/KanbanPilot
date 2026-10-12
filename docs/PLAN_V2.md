@@ -357,23 +357,69 @@ All required checks and Part 4 success criteria passed. The user subsequently su
 
 **Files:** `frontend/src/components/KanbanBoard.tsx`, card activation handling if needed, and `frontend/tests/kanban.spec.ts`.
 
-- [ ] Register `KeyboardSensor` with `sortableKeyboardCoordinates` alongside `PointerSensor`, using the API supported by the installed packages.
-- [ ] Add drag-cancellation cleanup so Escape clears active-card/overlay state without saving.
-- [ ] Verify the stock helper in this board's actual layout. Add a small board-aware coordinate getter only if focused tests demonstrate a failure.
-- [ ] Preserve normal Space/Enter behavior in nested edit/delete controls and form inputs. Keyboard dragging must obey Part 2's lock and persistence guards.
+- [x] Register `KeyboardSensor` alongside `PointerSensor`, initially verifying the installed `sortableKeyboardCoordinates` API; replace its getter only after the layout failure below is demonstrated.
+- [x] Keep drag-cancellation cleanup so Escape clears active-card/overlay state without saving; verify the existing Part 2 cleanup rather than duplicating it.
+- [x] Verify the stock helper in this board's actual layout. Add a small board-aware coordinate getter only if focused tests demonstrate a failure.
+- [x] Preserve normal Space/Enter behavior in nested edit/delete controls and form inputs. Keyboard dragging must obey Part 2's lock and persistence guards.
 
 **Tests:**
 
-- [ ] Keyboard-only within-column reorder sends the correct PUT payload and persists after reload.
-- [ ] Keyboard-only cross-column movement works for populated and empty destination columns and persists after reload.
-- [ ] Movement remains usable when horizontal scrolling is required.
-- [ ] Escape cancels the drag, clears the overlay, leaves the board unchanged and sends no PUT.
-- [ ] Nested buttons and editing inputs remain usable; pending chat/logout prevents keyboard mutation.
-- [ ] Existing pointer movement still passes. Run frontend unit tests and the focused isolated browser suite.
+- [x] Keyboard-only within-column reorder sends the correct PUT payload and persists after reload.
+- [x] Keyboard-only cross-column movement works for populated and empty destination columns and persists after reload.
+- [x] Movement remains usable when horizontal scrolling is required.
+- [x] Escape cancels the drag, clears the overlay, leaves the board unchanged and sends no PUT.
+- [x] Nested buttons and editing inputs remain usable; pending chat/logout prevents keyboard mutation.
+- [x] Existing pointer movement still passes. Run frontend unit tests and the focused isolated browser suite.
 
 **Success criteria:** keyboard users can move and reorder cards reliably in the rendered layout, save the result and cancel without mutation. Pointer behavior and data-loss protections remain intact.
 
-- [ ] Tests completed successfully; record layout cases and any coordinate-getter change below.
+- [x] Local tests completed successfully; record layout cases and any coordinate-getter change below. Fresh static Docker verification is tracked separately.
+
+### Implementation and verification record - 12 October 2026
+
+Status: Part 5 complete. Implementation, local checks and fresh static Docker verification passed; the user confirmed disposable-resource cleanup. Part 6 has not started.
+
+The initial keyboard reorder regression failed because the focused card never entered a drag: KanbanBoard registered only PointerSensor. Installed core 6.3.1/sortable 10.0.0/utilities 3.2.2 source confirmed the supported KeyboardSensor API and its activator-target check. KanbanCard now combines node/activator refs on the existing article. Nested Space/Enter actions and editing fields retain native behavior. Existing cancel and operation invalidation clear activeDrag/activeCardId without enrollment, and both sensors use the unchanged moveCard/final-drop update/save queue.
+
+The stock sortableKeyboardCoordinates was installed and tested first: six of seven focused browser cases passed, but Right skipped empty Discovery and selected card-4 in In Progress. Captured geometry at viewport 1280 x 720, horizontal scroll 0: columns were 180 x 888, the source card 146 x 244, and the collision overlay 260 x 114. The geometric corner ranking favored the shorter card two columns away over the tall empty wrapper. A unit regression reproduces that ranking using the captured measurements.
+
+The small keyboardCoordinates helper follows fixed column order horizontally and current card order vertically, uses measured target centers and prevents boundary wrapping. Keyboard collisions use closestCenter, omitting populated column wrappers; empty columns remain eligible. Pointer collisions retain closestCorners and the existing 6px activation distance. No intermediate board mutation/save or new drag dependency was added. Built-in focus restoration passed after cross-column remounts and Escape; no custom focus machinery was needed.
+
+Browser tests navigate to activators through Tab, then use Space/Enter/arrows/Escape. They await target announcements and exact PUT responses, compare intended cardIds payloads and reload. The 760 x 900 viewport case traverses to initially offscreen Done and verifies horizontal scroll plus persisted membership. Nested tests cover both activation keys on Edit/Save/Delete, spaces in titles and line breaks in details. Controlled saves/dependent responses establish lock behavior in both phases of chat/logout, no extra PUT, recovery, and rejection of an old drop after unlocking. Logout failure is deliberately mocked to retain the mounted board for the recovery test; existing tests separately verify successful logout/re-login.
+
+A subsequent-drag test initially raced dnd-kit's deferred document key listener. Temporary trace logging showed no coordinate-getter entry for the prematurely sent arrow, and installed KeyboardSensor.attach schedules listener attachment with setTimeout. The shared browser activation helper now waits for the new measured initial target before arrows. Four cancellation repetitions and the corrected complete suite passed. No fixed sleep or application workaround was introduced; temporary logging was removed.
+
+| Verification | Result |
+| --- | --- |
+| Initial missing-sensor regression | Failed as expected; evidence in .cache/part5/red.json. |
+| Stock helper and empty-column geometry | Six passed, one failed; reproduced with captured geometry in stock.json and geometry-red.json. |
+| Frontend unit suite | 85 passed across eight files, including 11 coordinate cases and a new cancel/late-end lifecycle case. |
+| Cancellation stability | Four consecutive Chromium cases passed after waiting for observable activation readiness. |
+| Complete owned-development Chromium suite | 42 passed in 44.7 seconds, no failures/skips/flaky results; includes 12 new keyboard cases. |
+| Oxlint, TypeScript and static export | npm run lint, npm run typecheck and npm run build passed. |
+| E2E isolation infrastructure | Eight passed, preserving owned data/server and external reset opt-in behavior. |
+| Repository character policy and whitespace | The backend no-emoji test passed after documentation updates; git diff --check passed. |
+
+Evidence is retained under ignored .cache/part5/: unit.json, cancel-fixed.json and development-e2e-final.json, plus earlier failure traces/geometry. The final ordinary E2E run used a fresh wrapper-owned database, backend 8001/frontend 3000, no service reuse, empty provider overrides and mocked chat. Package manifests/locks and backend application code were not changed. Frontend guidance records the new keyboard behavior. No Docker request or live provider call was issued during implementation; normal app/data resources were not test targets.
+
+After the final run, its reported pm-e2e-wmgyR3 directory was absent and neither owned service port was listening. Only compiler/Playwright cache directories remained under the configured test temp root. Normal success cleanup is verified; the previously recorded Windows Ctrl+C limitation is unchanged. The policy test ran with locked uv and no env-file loading; its XML result is in .cache/part5/policy.xml.
+
+Follow [Part5_Docker_Verification.md](Part5_Docker_Verification.md) for the fresh disposable static build, manual startup, confirmed-readiness inspection/browser checks and cleanup. Part 6 still requires its final integrated image and replacement-container persistence check.
+
+- [x] Fresh disposable static Docker image passes all 42 browser tests, including keyboard movement.
+- [x] User confirms removal of the Part 5 test container, volume and image.
+
+The user supplied the completed Part 5 build reference and image inspection: pm-app-part5-manual-20261012:latest is sha256:008b515fd2c28d8e2c47c7b1a09ad7e4de3db726cbe20d574af09eba46632649, created at 2026-10-12T12:54:20.4501328Z (14:54:20 Budapest time). Build reference: docker-desktop://dashboard/build/desktop-linux/desktop-linux/kjippgiskz2il70662zmim0qb. The full build output was not supplied; container identity, isolation, health and static-browser behavior remain to be verified after manual startup. No Docker request was issued by the agent.
+
+The user subsequently started container 527e0f502901c3fde4b5e747f41e36d20622bcadaa1f51bf278508ac76672ebe and supplied health status: ok. Read-only inspection confirmed that container and tag use the exact image ID above, the only binding is 127.0.0.1:18084 -> 8000/tcp, only pm-data-part5-manual-20261012 is mounted at /app/data, and both provider overrides are empty. Container and volume were freshly created at 12:55:25 UTC / 14:55:25 Budapest time.
+
+The first static browser run passed 41 tests and failed one drag-restart assertion after chat unlocked. Initial rendered target announcements alone did not eliminate the sensor's deferred-listener race. Chromium's read-only DOMDebugger.getEventListeners inspection established the observable registration state. The test activation helper now captures the existing document keydown listener count and waits for one additional listener after activation, alongside the measured target. It neither modifies the application nor adds a fixed sleep. The helper is specific to the configured Chromium suite; temporary diagnostic logging was removed. [Playwright CDP session](https://playwright.dev/docs/api/class-browsercontext#browser-context-new-cdp-session), [Chromium event-listener inspection](https://chromedevtools.github.io/devtools-protocol/tot/DOMDebugger/#method-getEventListeners)
+
+After that test-only correction, Escape restart and chat/logout late-drop/restart cases each passed four repetitions: 12 passed in 10.6 seconds. The complete static-container suite then passed all 42 tests in 27.3 seconds, with no failures, skips or flaky results. Lint and TypeScript passed again. Application source did not change after the image build, so no image rebuild was required. Earlier local unit/build results still apply to that application source.
+
+External tests used exact reset opt-in and only the verified disposable instance; all chat was mocked, no local development servers or E2E database were created, and normal pm-app/pm-data resources were not targeted. Evidence: .cache/part5/docker-e2e/inspection.json, health.json, results.json (initial failure), restart-verified.json and results-final.json. Required Part 5 success criteria now pass; user cleanup confirmation is the remaining completion step. Part 6's final integrated build and replacement-container persistence check remain separate. The agent performed only read-only Docker inspection and HTTP/browser verification after readiness, with no lifecycle action.
+
+The user subsequently supplied successful output for stopping/removing pm-app-part5-manual-20261012, removing pm-data-part5-manual-20261012, and untagging/deleting the tested image sha256:008b515fd2c28d8e2c47c7b1a09ad7e4de3db726cbe20d574af09eba46632649. Cleanup is recorded from that confirmation; no further Docker request was issued. All required Part 5 checks and success criteria are complete. Part 6 remains the next unstarted section; normal application deployment is a separate manual step.
 
 ---
 

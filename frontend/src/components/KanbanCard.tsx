@@ -1,6 +1,6 @@
 import { useEffect, useState, type SubmitEvent } from "react";
 import { useSortable } from "@dnd-kit/sortable";
-import { CSS } from "@dnd-kit/utilities";
+import { CSS, useCombinedRefs } from "@dnd-kit/utilities";
 import clsx from "clsx";
 import type { Card } from "@/lib/kanban";
 
@@ -18,8 +18,9 @@ export const KanbanCard = ({ card, onDelete, onEdit, disabled, canMutate, onEdit
   const [title, setTitle] = useState(card.title);
   const [details, setDetails] = useState(card.details);
 
-  const { attributes, listeners, setNodeRef, transform, transition, isDragging } =
+  const { attributes, listeners, setNodeRef, setActivatorNodeRef, transform, transition, isDragging } =
     useSortable({ id: card.id, disabled: disabled || isEditing });
+  const setCardRef = useCombinedRefs(setNodeRef, setActivatorNodeRef);
 
   useEffect(() => () => { onEditingChange(card.id, false); }, [card.id, onEditingChange]);
 
@@ -53,7 +54,7 @@ export const KanbanCard = ({ card, onDelete, onEdit, disabled, canMutate, onEdit
 
   return (
     <article
-      ref={setNodeRef}
+      ref={setCardRef}
       style={style}
       className={clsx(
         "rounded-2xl border border-transparent bg-white px-4 py-4 shadow-[0_12px_24px_rgba(3,33,71,0.08)]",

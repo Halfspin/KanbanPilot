@@ -352,6 +352,21 @@ it.each(["chat", "logout"] as const)("%s invalidates an active drag even if its 
   expect(within(screen.getByTestId("column-col-backlog")).getByTestId("card-card-1")).toBeInTheDocument();
 });
 
+it("cancel invalidates a late drag end without saving and a new drag can save", async () => {
+  const api = server();
+  await showBoard();
+  act(() => drag.handlers.onDragStart!({ active: { id: "card-1" } } as never));
+  act(() => drag.handlers.onDragCancel!({ active: { id: "card-1" } } as never));
+  act(() => drag.handlers.onDragEnd!({ active: { id: "card-1" }, over: { id: "col-review" } } as never));
+  expect(api.puts).toHaveLength(0);
+  expect(within(screen.getByTestId("column-col-backlog")).getByTestId("card-card-1")).toBeInTheDocument();
+  act(() => drag.handlers.onDragStart!({ active: { id: "card-1" } } as never));
+  act(() => drag.handlers.onDragEnd!({ active: { id: "card-1" }, over: { id: "card-3" } } as never));
+  await waitFor(() => expect(api.puts).toHaveLength(1));
+  expect(api.puts[0].board.columns[1].cardIds).toEqual(["card-1", "card-3"]);
+  await api.save(0);
+});
+
 it("expires once, skips unstarted PUTs and never starts a dependent logout", async () => {
   const api = server();
   const expired = vi.fn();

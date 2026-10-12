@@ -5,12 +5,16 @@ import {
   DndContext,
   DragOverlay,
   PointerSensor,
+  KeyboardSensor,
   useSensor,
   useSensors,
   closestCorners,
+  closestCenter,
+  type CollisionDetection,
   type DragEndEvent,
   type DragStartEvent,
 } from "@dnd-kit/core";
+import { keyboardCoordinates } from "@/lib/keyboardCoordinates";
 import { KanbanColumn } from "@/components/KanbanColumn";
 import { KanbanCardPreview } from "@/components/KanbanCardPreview";
 import { ChatSidebar } from "@/components/ChatSidebar";
@@ -44,12 +48,16 @@ export const KanbanBoard = ({ onLogout, onSessionExpired }: KanbanBoardProps) =>
   const pendingSavesRef = useRef(0);
   const editingCards = useRef(new Set<string>());
   const activeDrag = useRef<string | null>(null);
+  const keyboardDrag = useRef(false);
   // Saves run one after another so an older board never overwrites a newer one.
   const saveQueue = useRef(Promise.resolve());
 
   const sensors = useSensors(
     useSensor(PointerSensor, {
       activationConstraint: { distance: 6 },
+    }),
+    useSensor(KeyboardSensor, {
+      coordinateGetter: (event, args) => keyboardCoordinates(event, args, latestBoard.current?.columns ?? []),
     })
   );
 
@@ -140,6 +148,7 @@ export const KanbanBoard = ({ onLogout, onSessionExpired }: KanbanBoardProps) =>
 
   const handleDragStart = (event: DragStartEvent) => {
     if (!canMutate()) return;
+    keyboardDrag.current = event.activatorEvent instanceof KeyboardEvent;
     activeDrag.current = event.active.id as string;
     setActiveCardId(activeDrag.current);
   };
@@ -290,6 +299,12 @@ export const KanbanBoard = ({ onLogout, onSessionExpired }: KanbanBoardProps) =>
 
   const activeCard = activeCardId ? board.cards[activeCardId] : null;
   const disabled = operation !== null || expired;
+  const collisionDetection: CollisionDetection = (args) => {
+    if (!keyboardDrag.current) return closestCorners(args);
+    // Populated column wrappers must not compete with their individual cards.
+    const populatedColumns = new Set(latestBoard.current!.columns.filter((column) => column.cardIds.length).map((column) => column.id));
+    return closestCenter({ ...args, droppableContainers: args.droppableContainers.filter((container) => !populatedColumns.has(String(container.id))) });
+  };
 
   return (
     <div className="relative flex flex-col overflow-clip lg:flex-row">
@@ -361,7 +376,7 @@ export const KanbanBoard = ({ onLogout, onSessionExpired }: KanbanBoardProps) =>
 
         <DndContext
           sensors={sensors}
-          collisionDetection={closestCorners}
+          collisionDetection={collisionDetection}
           onDragStart={handleDragStart}
           onDragEnd={handleDragEnd}
           onDragCancel={() => { activeDrag.current = null; setActiveCardId(null); }}
@@ -385,7 +400,7 @@ export const KanbanBoard = ({ onLogout, onSessionExpired }: KanbanBoardProps) =>
           </section>
           <DragOverlay>
             {activeCard ? (
-              <div className="w-[260px]">
+              <div className="w-[260px]" data-testid="drag-overlay">
                 <KanbanCardPreview card={activeCard} />
               </div>
             ) : null}

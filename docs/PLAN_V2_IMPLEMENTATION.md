@@ -593,7 +593,7 @@ Local implementation, deterministic checks and fresh Linux container integration
 
 ## Part 5: Keyboard card movement
 
-Prepared on 11 October 2026. Status: proposed implementation; no drag behavior changes or browser runs have been performed for this section.
+Prepared on 11 October 2026. Execution update, 12 October: Part 5 complete. All 85 frontend unit tests, 42 owned-development browser tests and 42 static-container browser tests passed, as did lint, type checking, static build and eight isolation checks. The stock sortable getter failed the adjacent empty-column case; measured overlay/column geometry established the cause before a small board-aware helper and keyboard center collision policy were introduced. Pointer behavior and the existing save/lock guards passed. The user confirmed removal of the disposable container, volume and tested image; see Part 5's record in [PLAN_V2.md](PLAN_V2.md) and [Part5_Docker_Verification.md](Part5_Docker_Verification.md). The design below records the original implementation approach.
 
 This follows Part 5 of [PLAN_V2.md](PLAN_V2.md) and Batch 5 of [Implementation_Strategy.md](Implementation_Strategy.md), addressing CR-09 in [Code_Review.md](Code_Review.md). Part 1 supplies safe browser tests; Part 2 supplies the lock, save queue and gesture guards. Recheck installed dnd-kit APIs after Part 3's update.
 
@@ -674,11 +674,16 @@ Run focused unit checks, the keyboard browser cases through Part 1's safe runner
 
 Record layout cases, observed destinations, cancellation/focus results and the stock/custom getter decision under Part 5 in `PLAN_V2.md`.
 
-- [ ] Keyboard activation and drop work with the installed APIs and preserve pointer behavior.
-- [ ] Nested controls/forms retain normal keyboard actions.
-- [ ] Within-column, populated/empty destinations and horizontal overflow are verified with saved payloads and reload.
-- [ ] Escape and operation-lock invalidation clear the gesture without saving, including delayed completion.
-- [ ] Focus remains usable; any coordinate/focus adjustment is justified by a recorded failing case.
+- [x] Keyboard activation and drop work with the installed APIs and preserve pointer behavior in local browser verification.
+- [x] Nested controls/forms retain normal keyboard actions.
+- [x] Within-column, populated/empty destinations and horizontal overflow are verified with saved payloads and reload.
+- [x] Escape and operation-lock invalidation clear the gesture without saving, including delayed completion.
+- [x] Focus remains usable; the coordinate adjustment is justified by a recorded failing case, and built-in focus restoration passed.
+
+Final implementation adds KeyboardSensor with keyboardCoordinates.ts, combines card node/activator refs and retains Part 2's cancellation/gesture guards. The stock getter's shorter 260 x 114 collision overlay selected card-4 beyond a 180 x 888 empty column. The replacement follows adjacent columns/current-card order and measured centers; closestCenter ignores populated wrappers for keyboard collision while closestCorners remains the pointer policy. Geometry unit tests reproduce the failure; Chromium establishes rendered movement, exact payloads/reload, both lock phases and late-drop invalidation. Tests wait for the newly activated drag's measured target because the installed sensor attaches document listeners asynchronously. Four cancellation repetitions passed without sleeps; temporary diagnostic logging was removed.
+
+- [x] Fresh disposable static-container browser verification passes: 42 tests in 27.3 seconds, plus four repetitions each of cancellation/chat/logout drag restarts (12 passed). The Chromium test helper observes actual document keydown listener registration as well as the initial target; target rendering alone did not eliminate the deferred-listener race. No application change or rebuild was needed after the test-only correction.
+- [x] User confirms disposable-resource cleanup. The supplied output confirms removal of the Part 5 container, volume and exact tested image; no Docker request was issued afterward. Part 6 retains its separate final integrated build and persistence check.
 
 Sensor registration alone does not complete this part; the rendered layout and persistence must demonstrate the required behavior.
 
