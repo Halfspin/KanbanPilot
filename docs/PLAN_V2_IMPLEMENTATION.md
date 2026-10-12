@@ -376,7 +376,7 @@ Part 2's behaviors have been implemented and demonstrated locally and against th
 
 ## Part 3: Current frontend dependencies
 
-Prepared on 11 October 2026. Status: proposed implementation; no package changes, installs or new audit runs have been performed for this section.
+Prepared on 11 October 2026. Execution update, 12 October: Part 3 complete. Local implementation, strict locked installation, unit/coverage/lint/type checks, static build, isolated development E2E, the fresh Node 24 Docker installation/build and all 30 external-container tests passed. Docker used Node 24.21.0/npm 11.19.0; the user confirmed removal of the disposable container, volume and image. The user's priority for security and current software supersedes the originally proposed matching ESLint configuration: current native Oxlint rules replace the lint packages that require end-of-life ESLint and older TypeScript. See [Part3_Dependency_Update.md](Part3_Dependency_Update.md), the Part 3 execution record in [PLAN_V2.md](PLAN_V2.md) and [manual Docker instructions](Part3_Docker_Verification.md). The design below records the original approach.
 
 This follows Part 3 of [PLAN_V2.md](PLAN_V2.md) and Batch 3 of [Implementation_Strategy.md](Implementation_Strategy.md), addressing CR-06 in [Code_Review.md](Code_Review.md). Complete Parts 1 and 2 first, and keep the dependency update separate from their behavioral changes.
 
@@ -461,13 +461,13 @@ Preserve the documented Google Fonts build-time network requirement. A font-fetc
 
 Record selected versions and commands under Part 3 in `PLAN_V2.md`, including coverage, Node 24 installation/build and the refreshed audit. A remaining fixable relevant advisory means its remediation is still outstanding; a documented exposure assessment must not be presented as a package fix. Reuse valid focused results in Part 6, rerunning only after later changes or unresolved failures justify it.
 
-- [ ] Every direct dependency has current stable release and compatibility evidence from implementation time.
-- [ ] Compatible groups and the lock are updated without forced fixes or peer-conflict bypasses.
-- [ ] Clean locked installation succeeds locally and in the Node 24 build stage.
-- [ ] Unit tests, coverage, lint, static build and isolated browser checks pass.
-- [ ] The final audit and each remaining advisory's applicability/remediation status are recorded.
+- [x] Every direct dependency has current stable release and compatibility evidence from implementation time.
+- [x] Compatible groups and the lock are updated without forced fixes or peer-conflict bypasses.
+- [x] Clean locked installation succeeds locally and in the Node 24 build stage.
+- [x] Unit tests, coverage, lint, static build and isolated browser checks pass.
+- [x] The final audit and each remaining advisory's applicability/remediation status are recorded.
 
-This section does not prescribe historical version pins or mark a dependency update complete.
+Local checks, the Node 24 Docker installation/build and all 30 static-container browser tests passed. The user confirmed disposable-resource cleanup; Part 3 is complete. No historical version pin or forced peer resolution was accepted.
 
 ---
 

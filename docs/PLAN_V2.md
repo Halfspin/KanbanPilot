@@ -221,23 +221,60 @@ Cleanup is recorded from the user's confirmation. The agent issued no further Do
 
 **Files:** `frontend/package.json`, `frontend/package-lock.json` and configuration only where a verified migration requires it.
 
-- [ ] Run `npm outdated`, inspect registry metadata and run `npm audit`. Record the date, current versions and relevant advisories; verify official migration, peer dependency and Node requirements.
-- [ ] Select current stable releases at execution time. Do not copy historical version suggestions from the review as upgrade pins.
-- [ ] Update Next.js with matching `eslint-config-next`, React with React DOM, and Vitest with matching coverage plus compatible Vite/plugin dependencies. Review other direct dependencies against AGENTS.md's current-library requirement.
-- [ ] Regenerate the lockfile through npm. Avoid forced audit fixes and manual lockfile edits.
-- [ ] Retain static export, development rewrites and the FastAPI boundary; adjust only configuration required by the selected releases.
-- [ ] Assess remaining advisory dependency paths and applicability to development/build tools versus the Python/static runtime. Record any remaining advisory's evidence and remediation status below.
+- [x] Run `npm outdated`, inspect registry metadata and run `npm audit`. Record the date, current versions and relevant advisories; verify official migration, peer dependency and Node requirements.
+- [x] Select current stable releases at execution time. Do not copy historical version suggestions from the review as upgrade pins.
+- [x] Update Next.js, React with React DOM, and Vitest with matching coverage plus compatible Vite/plugin dependencies. Review all direct dependencies. Following the user's security/current-software priority, replace the incompatible Next ESLint configuration with maintained native Oxlint framework rules rather than pinning end-of-life ESLint or older TypeScript. Record rule mappings and exceptions.
+- [x] Regenerate the lockfile through npm. Avoid forced audit fixes and manual lockfile edits.
+- [x] Retain static export, development rewrites and the FastAPI boundary; adjust only configuration required by the selected releases.
+- [x] Assess remaining advisory dependency paths and applicability to development/build tools versus the Python/static runtime. Record any remaining advisory's evidence and remediation status below.
 
 **Tests:**
 
-- [ ] Clean `npm ci` succeeds with the updated lockfile, including the Node 24 Docker frontend stage.
-- [ ] `npm run test:unit`, `npm run lint` and `npm run build` pass from `frontend/`.
-- [ ] Isolated container E2E passes with the updated static export and mocked chat.
-- [ ] Rerun the audit; every remaining advisory has an evidence-backed disposition rather than unexplained suppression.
+- [x] Clean `npm ci` succeeds with the updated lockfile, including the Node 24 Docker frontend stage.
+- [x] `npm run test:unit`, `npm run lint` and `npm run build` pass from `frontend/`.
+- [x] Isolated container E2E passes with the updated static export and mocked chat.
+- [x] Rerun the audit; every remaining advisory has an evidence-backed disposition rather than unexplained suppression.
 
 **Success criteria:** the frontend uses verified current stable dependencies with reproducible locked installation, and all application checks pass. Remaining advisories have documented applicability and resolution status.
 
-- [ ] Tests completed successfully; record versions, audit results and migration changes below.
+- [x] Tests completed successfully; record versions, audit results and migration changes below.
+
+### Execution evidence (12 October 2026, Part 3 complete)
+
+Status: Part 3 complete. Local checks, strict Node 24 Docker installation/build and all 30 static-container browser tests passed. The user confirmed removal of the disposable test container, volume and image. The chronological evidence below retains the earlier Docker recovery milestones.
+
+See [Part3_Dependency_Update.md](Part3_Dependency_Update.md) for all selected versions, engines/peers, official sources, lint-rule mappings, audit disposition and installation hashes. All 23 retained/new direct packages match their verified current stable registry releases. Next.js is 16.4.0, React/DOM 19.3.0, TypeScript 7.0.2, Vitest/coverage 5.0.3 and transitive Vite 8.3.4. Oxlint 1.87.0 and oxlint-tsgolint 7.0.2004 replace ESLint and eslint-config-next; no peer bypass or old-version pin was accepted.
+
+- Clean local `npm ci --strict-peer-deps --engine-strict`: passed on Node 26.3.0/npm 12.0.2, manifest/lock SHA-256 unchanged. `npm ls --all --json`: exit 0. `npm outdated --json`: empty, exit 0.
+- `npm run test:unit`: 73 passed across seven files. Matching V8 coverage also passed after the final configuration/type migrations: 91.98% statements, 86.03% branches, 93.75% functions and 94.37% lines. The report includes unexecuted application files; this is measured coverage, not a new threshold.
+- `npm run lint` and `npm run typecheck`: passed. Nine migration smoke fixtures confirmed eight representative invalid patterns are rejected and a valid component is accepted. All existing lifecycle assertions are retained.
+- `npm run test:e2e:infra`: eight passed. Ordinary development E2E: all 30 Chromium tests passed in 42.8 seconds with mocked chat, owned servers and `F:\AIProjects\vibe\pm\.cache\part3\e2e-temp\pm-e2e-eXjOrK\app.db`; the run directory was removed afterward.
+- `npm run build`: passed with Next.js 16.4.0 and TypeScript checking enabled; `frontend/out/index.html` exists. The phase-specific static export and development API rewrites are unchanged. Next dev automatically added its managed guidance block to frontend/AGENTS.md; the installed static-export and TypeScript guides were reviewed.
+- Final full `npm audit --json`: zero reported vulnerabilities, exit 0, versus 27 affected package entries before the update. The initially unresolved braces lint chain was removed with the lint-toolchain migration; no audit exclusion, forced downgrade or suppression was used.
+- Repository character-policy test and `git diff --check`: passed after writing the execution documentation.
+- Docker's frontend stage now prints Node/npm versions and uses strict peer/engine checks. `.dockerignore` excludes generated caches and coverage. Node 24 must be at least 24.15.0 for current jsdom; the manual build refreshes the base image with `--pull`.
+
+The Node 24 Docker installation/build and external static-container E2E remain unchecked until the user builds/starts the disposable instance using [Part3_Docker_Verification.md](Part3_Docker_Verification.md). No Docker command or lifecycle operation was issued by the agent during this implementation. Part 3 is not yet marked complete.
+
+The user's first build attempt stalled while the selected docker-container builder was pulling `moby/buildkit:buildx-stable-1`, before application build steps. Builder inventory is requested to identify an existing integrated Linux builder. The reason for the pull stall remains unknown; this is not recorded as a frontend failure or Docker crash. See the manual verification document for the diagnostic record.
+
+Subsequent evidence resolved the immediate stall: both listed builders were inactive docker-container instances, the direct pull also waited, and saved host logs showed WSL failing to attach Docker's data disk/start its VM at 10:54:45 Budapest time on 12 October with `Wsl/Service/AttachDisk/CreateVm/HCS/0x800705aa` (insufficient system resources). At 11:38 the internal init API was still unresponsive after over 43 minutes. No application build step had started. The exact resource-allocation cause remains unknown. Further build/pull retries are withheld pending user-operated Desktop recovery and a responsive `docker version` Server result. The agent inspected saved logs only and made no Docker/WSL lifecycle or host-setting change.
+
+The user subsequently supplied a responsive Linux Server result after manual recovery: Docker Desktop 4.94.0, engine/client 29.8.2, API 1.56, containerd 2.3.6 and runc 1.5.1, context desktop-linux. A single manual build retry is now appropriate; the command explicitly includes `--load` for the docker-container builder's local image output. Node 24 build and container E2E checks remain pending. The underlying intermittent WSL allocation issue is not marked resolved.
+
+The user later confirmed that rebooting resolved the stall for this attempt and supplied Desktop build record `mnix06ljs656jg638iicdlkf7` for the requested test-image build. The build-details link has not been inspected here; saved logs and the loaded image ID are requested through the manual verification guide. Docker installation/build, container E2E and completion remain unchecked until their evidence passes. Reboot recovery does not establish cached RAM as the root cause. The agent issued no Docker command.
+
+The subsequently supplied log.txt verifies the fresh Docker build for that record: Node 24.21.0/npm 11.19.0 ran `npm ci --strict-peer-deps --engine-strict` successfully (159 installed packages, 160 audited, zero reported vulnerabilities). Next.js 16.4.0 compiled, checked TypeScript and generated all four static pages; the export was copied into the FastAPI image. The final image was named and unpacked as `pm-app-part3-manual-20261012:latest`. The user's image inspection returned `sha256:3ce44f9fde9027c295a8f2c1d7c9d52119fceea8110f8b617870d0d9b04368e9`, created at 12:05:52 Budapest time on 12 October (10:05:52 UTC). The Docker installation/build checkbox is now checked. Manifest/lock hashes still match the locally verified values. Disposable container startup, mocked external E2E and cleanup remain pending; Part 3 is not complete. No Docker command was issued by the agent.
+
+After the user started the disposable container and confirmed health `status: ok`, read-only inspection verified container `5a722f5eec2cf6eb86074c454b8585c8b6a713d133d5d58173ad8da5cf42517d` running the exact build image, `127.0.0.1:18084 -> 8000/tcp`, and only the distinct `pm-data-part3-manual-20261012` volume mounted at `/app/data`. The container and volume were created at 12:24 Budapest time; both provider-key overrides were empty. Inspection required Docker pipe access outside the tool sandbox; no lifecycle change was made.
+
+`npm run test:e2e -- --reporter=line,json --output=F:\AIProjects\vibe\pm\.cache\part3\docker-e2e\artifacts` passed all 30 Chromium tests in 18.7 seconds on 12 October at 12:25 Budapest time, using external URL `http://127.0.0.1:18084` with exact reset opt-in. There were no failures, skips or flaky tests. All chat calls were mocked. External mode started no development servers and created no local E2E database; the normal `pm-app` and `pm-data` were not test targets. Evidence: `.cache/part3/docker-e2e/results.json`, `inspection.json` and the saved build log in `.cache/part3/`.
+
+All Part 3 checks and success criteria have passed. After testing, the test container was left running for user-operated cleanup, as recorded below.
+
+- [x] User confirms removal of the Part 3 test container, volume and image.
+
+The user supplied successful stop/remove output for `pm-app-part3-manual-20261012`, removal of `pm-data-part3-manual-20261012`, and image untag/deletion of `sha256:3ce44f9fde9027c295a8f2c1d7c9d52119fceea8110f8b617870d0d9b04368e9`. Cleanup is recorded from that confirmation; no further Docker request was issued by the agent. Part 3 is complete. The normal application's deployment remains a separate manual step; Part 4 has not been started.
 
 ---
 

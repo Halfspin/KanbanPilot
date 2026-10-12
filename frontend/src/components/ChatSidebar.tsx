@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type SubmitEvent } from "react";
 import clsx from "clsx";
 import type { ChatMessage } from "@/lib/api";
 import { BoardOperationError } from "@/lib/boardOperation";
@@ -24,7 +24,7 @@ export const ChatSidebar = ({ onSend, disabled = false }: ChatSidebarProps) => {
     }
   }, [messages, isLoading]);
 
-  const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
+  const handleSubmit = async (event: SubmitEvent<HTMLFormElement>) => {
     event.preventDefault();
     const message = input.trim();
     if (!message || disabled || pendingRef.current) {

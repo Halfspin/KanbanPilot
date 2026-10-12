@@ -1,4 +1,4 @@
-import { useRef, useState, type FormEvent } from "react";
+import { useRef, useState, type SubmitEvent } from "react";
 import { login } from "@/lib/api";
 
 type LoginFormProps = {
@@ -13,7 +13,7 @@ export const LoginForm = ({ onLogin, notice }: LoginFormProps) => {
   const [pending, setPending] = useState(false);
   const pendingRef = useRef(false);
 
-  const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
+  const handleSubmit = async (event: SubmitEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (pendingRef.current) return;
     pendingRef.current = true;

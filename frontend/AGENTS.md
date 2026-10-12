@@ -43,6 +43,8 @@ Column order is the order of `columns`; card order within a column is `cardIds`.
 
 ## Tests
 
+- Lint: `npm run lint` uses current Oxlint with native Next.js, React, accessibility, import and TypeScript rules in `.oxlintrc.json`, plus `oxlint-tsgolint` for deprecated APIs. Warnings fail the command. `npm run typecheck` runs TypeScript 7. The migration mappings and exceptions are recorded in `docs/Part3_Dependency_Update.md`; do not restore an end-of-life ESLint release or bypass peer conflicts.
+- Vitest configuration is `vitest.config.mts`, using ESM and an `import.meta.url` alias. Coverage explicitly includes application source and excludes test helpers/test files; `npm run test:unit -- --coverage` exercises the matching V8 coverage package.
 - Infrastructure (Node's built-in test runner): `npm run test:e2e:infra` checks temporary-directory ownership, CLI arguments, failure cleanup, external consent and direct-CLI configuration guards without starting application servers.
 - Unit (Vitest + Testing Library, jsdom): existing kanban/component tests plus `src/lib/api.test.ts`, `src/app/page.test.tsx` and `src/components/BoardLifecycle.test.tsx`. Lifecycle tests gate ordered responses with `src/test/deferred.ts`; a simulated server commits only successful PUT payloads. Cover same-tick guards, both lock phases, failure/retry, drafts, expiry and Strict Mode/obsolete responses without sleeps. `src/test/setup.ts` declares Vitest globals and imports the Vitest matcher extension. dnd-kit renders a hidden status region, so locate board messages by text. Run `npm run test:unit`.
 - E2E (Playwright, Chromium): `tests/auth.spec.ts`, `kanban.spec.ts`, `chat.spec.ts` and `reliability.spec.ts`. Gate real disposable-backend saves, inspect the stored board before dependent operations, and verify reload/re-login persistence, failed requests, focused blur and pointer locking. Mock every chat; when returning a board, the fixture writes it to the disposable backend before replying. Fixture writes do not count as browser PUTs. `signInWithSeedBoard` resets the test board via PUT; tests share it, so `workers: 1`. Next.js has a hidden route-announcer alert, so locate login errors by text.
@@ -71,3 +73,13 @@ finally {
 On Mac/Linux, use `E2E_BASE_URL=http://127.0.0.1:18084 E2E_ALLOW_BOARD_RESET=1 npm run test:e2e`. External mode starts no local servers, allocates no local test database, and removes no external resources; their creator owns cleanup. Keep deterministic checks independent of the real `.env` and provider keys.
 
 Windows console Ctrl+C cleanup has not been established: a PowerShell pseudoterminal interruption stopped the owned servers but retained its reported temporary directory. Normal success, test failure and server-startup failure cleanup passed. Forced process/console termination or power loss can bypass asynchronous cleanup; identify any retained directory by the runner's printed path.
+
+<!-- BEGIN:nextjs-agent-rules -->
+
+## This is NOT the Next.js you know
+
+This version has breaking changes — APIs, conventions, and file structure may all differ from your training data. Read the relevant guide in `node_modules/next/dist/docs/` (resolved from this file's directory; in monorepos the `next` package may not be visible from the repo root) before writing any code. Heed deprecation notices.
+
+This block is written and re-added by `next dev` — verify at `node_modules/next/dist/server/lib/generate-agent-files.js`. Removing it from a diff only re-creates the uncommitted change; committing it with your work keeps the tree clean.
+
+<!-- END:nextjs-agent-rules -->

@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from "react";
+import { useState, type SubmitEvent } from "react";
 
 const initialFormState = { title: "", details: "" };
 
@@ -12,7 +12,7 @@ export const NewCardForm = ({ onAdd, disabled, canMutate }: NewCardFormProps) =>
   const [isOpen, setIsOpen] = useState(false);
   const [formState, setFormState] = useState(initialFormState);
 
-  const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
+  const handleSubmit = (event: SubmitEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (!canMutate() || !formState.title.trim()) {
       return;

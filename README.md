@@ -26,3 +26,5 @@ Requires Docker and a `.env` file in the project root containing `OPENROUTER_API
 ```
 
 Then open http://localhost:8080. Set the `PORT` environment variable to use a different host port.
+
+For Windows Docker hangs or startup errors, see [Docker troubleshooting](docs/Docker_Troubleshooting.md).
