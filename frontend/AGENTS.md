@@ -1,5 +1,7 @@
 # Frontend
 
+Development setup is in `README.md`; final isolated source/container verification is in `../docs/Part6_Integrated_Verification.md`. Development rewrites use backend port 8000, while ordinary E2E owns backend 8001.
+
 Next.js 16 (App Router), React 19, TypeScript, Tailwind CSS 4, `@dnd-kit` for drag and drop. Built as a static export (`output: "export"`) that FastAPI serves in Docker. Sign-in goes through the backend session; the board is loaded from and saved to the backend (`GET`/`PUT /api/board`).
 
 `next.config.ts` exports a function of the build phase: builds get `output: "export"` (to `out/`); `next dev` instead rewrites `/api/*` to `BACKEND_URL` (default `http://127.0.0.1:8000`). No Next.js server features (API routes, middleware, server actions, `next start`).

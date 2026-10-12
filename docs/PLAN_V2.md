@@ -431,30 +431,120 @@ The user subsequently supplied successful output for stopping/removing pm-app-pa
 
 **Files:** root `README.md`, `frontend/README.md`, `docs/DATABASE.md`, relevant `AGENTS.md` files, `docs/FUTUREWORK.md` and this plan's progress records.
 
-- [ ] Add `user` / `password` to the root README; remove the unsupported ownership/assignment claim and describe movement among fixed, renameable columns. Keep the README minimal.
-- [ ] Add backend and frontend startup commands with working directories to the frontend README. Use `127.0.0.1:8000` for the default development rewrite target and distinguish it from E2E's isolated backend port.
-- [ ] Correct `docs/DATABASE.md`: Pydantic enforces structural/disjoint-id rules; route-level `same_columns` compares fixed column ids and order.
-- [ ] Explain that future multiple boards also require board identifiers in queries, routes and UI selection; dropping `UNIQUE user_id` is insufficient.
-- [ ] Update frontend/backend/script guidance to describe the implemented lifecycle, test isolation and non-live default command.
-- [ ] After verification, mark the single-tab overwrite issue in `docs/FUTUREWORK.md` as addressed and retain the concurrent-client limitation.
-- [ ] Record implementation and validation progress in `PLAN_V2.md`. Retain `PLAN.md` as historical design and `Implementation_Strategy.md` as decision rationale.
+- [x] Add `user` / `password` to the root README; remove the unsupported ownership/assignment claim and describe movement among fixed, renameable columns. Keep the README minimal.
+- [x] Add backend and frontend startup commands with working directories to the frontend README. Use `127.0.0.1:8000` for the default development rewrite target and distinguish it from E2E's isolated backend port.
+- [x] Correct `docs/DATABASE.md`: Pydantic enforces structural/disjoint-id rules; route-level `same_columns` compares fixed column ids and order.
+- [x] Explain that future multiple boards also require board identifiers in queries, routes and UI selection; dropping `UNIQUE user_id` is insufficient.
+- [x] Update frontend/backend/script guidance to describe the implemented lifecycle, test isolation and non-live default command.
+- [x] After verification, mark the single-tab overwrite issue in `docs/FUTUREWORK.md` as addressed and retain the concurrent-client limitation.
+- [x] Record implementation and validation progress in `PLAN_V2.md`. Retain `PLAN.md` as historical design and `Implementation_Strategy.md` as decision rationale.
 
 **Tests:** run the integrated suite once focused checks pass, repeating only when subsequent changes or unresolved failures justify it.
 
-- [ ] Backend: from `backend/`, `uv run pytest -k "not test_live_"` passes, including the no-emoji scan. Do not load `.env` for ordinary regressions.
-- [ ] Frontend: from `frontend/`, `npm run test:unit`, `npm run lint` and `npm run build` pass.
-- [ ] Browser: ordinary `npm run test:e2e` passes with owned development servers and a fresh database.
-- [ ] Container: build a distinct test image and run isolated E2E against its FastAPI-served static frontend with external reset opt-in and mocked chat.
-- [ ] Persistence: verify login works and board changes survive replacement of disposable containers sharing only a test volume. Confirm loopback publishing and default/custom host-port settings.
-- [ ] Setup: follow the documented steps in an isolated checkout/test instance and sign in. Validate scripts on available platforms; record unavailable native platform workflows explicitly.
-- [ ] Dependencies: record the final audit, locked install/build result and remaining advisory dispositions.
-- [ ] Optional live AI: record selected create/edit/move/final-card scenarios or a clear skipped status, using temporary data and `test_live_` names. Keep provider results separate from deterministic checks.
-- [ ] Confirm all 13 findings map to implemented changes and acceptance evidence in Parts 1-6. A disabled button, settled queue or historical passing suite alone does not close a finding.
+- [x] Backend: from `backend/`, `uv run pytest -k "not test_live_"` passes, including the no-emoji scan. Do not load `.env` for ordinary regressions.
+- [x] Frontend: from `frontend/`, `npm run test:unit`, `npm run lint` and `npm run build` pass.
+- [x] Browser: ordinary `npm run test:e2e` passes with owned development servers and a fresh database.
+- [x] Container: build a distinct test image and run isolated E2E against its FastAPI-served static frontend with external reset opt-in and mocked chat.
+- [x] Persistence: verify login works and board changes survive replacement of disposable containers sharing only a test volume. Confirm loopback publishing and default/custom host-port settings.
+- [x] Setup: follow the documented steps in an isolated checkout/test instance and sign in. Validate scripts on available platforms; record unavailable native platform workflows explicitly.
+- [x] Dependencies: record the final audit, locked install/build result and remaining advisory dispositions.
+- [x] Optional live AI: record selected create/edit/move/final-card scenarios or a clear skipped status, using temporary data and `test_live_` names. Keep provider results separate from deterministic checks.
+- [x] Confirm all 13 findings map to implemented changes and acceptance evidence in Parts 1-6. A disabled button, settled queue or historical passing suite alone does not close a finding.
 - [ ] Remove only test-created resources after stopping owned services; preserve real databases, `pm-app` and `pm-data`.
 
 **Success criteria:** all required checks pass, each finding has a verified fix, documentation matches actual behavior, and the original login/Kanban/AI/local-container workflows remain working. Optional or unavailable checks have explicit status and scope.
 
 - [ ] Remediation completed successfully; record final results and remaining limitations below.
+
+### Execution evidence (12 October 2026, all verification passed; cleanup pending)
+
+Updated root/frontend READMEs, DATABASE, FUTUREWORK, root/backend/frontend/scripts AGENTS and CLAUDE guidance. Credentials, supported features, fixed columns, safe test commands, database rule ownership and multi-board requirements now match source. Historical PLAN.md, Implementation_Strategy.md and Code_Review.md remain unchanged. Nine edited guides passed local Markdown-link checks.
+
+Both production start scripts omitted `--load`; pre-change commands are captured in `.cache/part6/evidence/script-baseline.json`. With the user's reported docker-container builder, output can remain in BuildKit cache unless loaded. Added `--load` to both scripts. PowerShell parsing and Git for Windows shell syntax/stubs passed build/load, root working directory, default 8080/custom 18085, loopback mapping, persistent volume and container-only stop. Evidence: scripts.json and verify-scripts.ps1 under `.cache/part6/`. No real Docker command was executed by these checks. [Docker driver export behavior](https://docs.docker.com/build/builders/drivers/docker-container/)
+
+The final source is copied from base commit `ed1a4e695dc96e16306d0ab59e0340d664e6a411` plus Part 6 changes into `.cache/part6/source`, with separate Git metadata. Its 93 source files exclude real .env, databases, caches and unrelated .claude files. Base identity/file hashes are in `.cache/part6/evidence/source-manifest.json`; progress documentation is synchronized separately. Package manifests/locks and application source were not changed by Part 6; its only executable changes are the two build/load flags.
+
+| Final local check | Result and evidence under `.cache/part6/evidence/` |
+| --- | --- |
+| Backend locked install/non-live suite | `uv sync --locked`, then `uv run --locked --no-env-file pytest -q -p no:cacheprovider -k "not test_live_"`: 59 passed, five deselected; backend.log/backend.xml. |
+| Clean frontend install | `npm ci --strict-peer-deps --engine-strict`: passed, 158 packages installed; npm-install.log. Manifest/lock agreement verified; no compatibility bypass. |
+| Frontend units/coverage | 85 passed across eight files; unit.json/unit.log. V8 coverage: 91.73% statements, 86.51% branches, 90.29% functions, 94.83% lines. |
+| Lint/types/static export | `npm run lint`, `npm run typecheck`, `npm run build`: passed; lint.log/typecheck.log/build.log. Google Fonts downloads succeeded. |
+| Isolation infrastructure | Eight passed, including fresh DB, success/failure cleanup, exact external consent and unsafe direct-CLI rejection; infra.log. Intentional missing-CLI output belongs to a passing failure-cleanup case. |
+| Ordinary browser suite | 42 passed in 45.8 seconds, no failures/flaky/skipped; development-e2e.json/log. Fresh owned DB/backend 8001/frontend 3000, no reuse, blank keys and mocked chat. |
+| Documented development setup | Backend 18086/frontend 3000: sign-in, column rename with successful PUT, exact GET comparison and reload retention passed; setup.json. Missing-key chat returned friendly board:null without provider calls. Owned processes/database removed. |
+| Final dated npm audit | 12 October: zero reported vulnerabilities at every severity, exit 0; npm-audit.json/npm-tree.json. No remaining reported advisory or suppression. Node 24 final-container install pending. |
+| Data/local cleanup | Actual backend/data/app.db and independent Part 1 sentinel fixture hashes unchanged; preserved-data-before.json/preserved-data-after-local.json. No pm-e2e/setup directories remain; owned 3000/8001/18086 ports released. |
+
+Runtime: Node 26.3.0/npm 12.0.2/Python 3.14.6; Next 16.4.0/React 19.3.0/TypeScript 7.0.2/Vitest 5.0.3/Playwright 1.64.0; FastAPI 0.143.0/OpenAI 3.28.0/Pydantic 2.14.0. Container target remains Node 24/Python 3.13 with locked installs.
+
+The first backend run passed 58 checks but Git rejected the sandbox-owned copied repository when tests ran as the user. A read-only diagnostic established the ownership mismatch. A process-only safe.directory exception for this exact snapshot allowed all 59 checks to pass; no global Git configuration or application workaround was added. Initial failure evidence is retained separately.
+
+Default development port 8000 is occupied by unrelated Manager PID 6720 on ::. A bind probe failed with EACCES and the Windows listener table established the cause; no exclusion range covered 8000. That service was preserved. The README's alternate backend/BACKEND_URL example passed on 18086; default-8000 startup remains unavailable here. The first alternate-port probe reached sign-in/save/reload but used an API-relative URL without a base URL; correcting that probe produced a full pass. These were environment/verification issues.
+
+### Finding-to-evidence map for the final source
+
+Paths below are repository-relative. Frontend component paths are under frontend/src/components, backend test paths under backend/tests. Docker-dependent acceptance remains explicitly open.
+
+| Finding | Implementing files | Final acceptance evidence/status |
+| --- | --- | --- |
+| CR-01 | KanbanBoard.tsx, KanbanColumn.tsx, KanbanCard.tsx, NewCardForm.tsx, ChatSidebar.tsx and page.tsx | BoardLifecycle.test.tsx plus reliability.spec.ts/kanban.spec.ts in 85-unit/42-browser passes: checkpoint and complete mutation lock, including late pointer/keyboard events. |
+| CR-02 | scripts/start.ps1/start.sh | Default/custom loopback arguments passed stubs; final runtime image passed static E2E on 18084 and replacement persistence on 8080, with both loopback bindings inspected. |
+| CR-03 | KanbanBoard save acknowledgements/Retry save | BoardLifecycle.test.tsx/KanbanBoard.test.tsx/reliability.spec.ts: failed save blocks chat, retained latest edits recover through retry/later complete save. |
+| CR-04 | KanbanBoard logout checkpoint and page/api | Lifecycle units/reliability.spec.ts: two queued edits persist before logout; failed save/logout retains board/editor; expiry bypasses logout. |
+| CR-05 | run-e2e.mjs, run-e2e.test.mjs, playwright.config.ts | Eight final infrastructure checks, owned 42-browser pass, no retained run directories, unchanged real local DB/independent sentinel hashes and normal Docker resource identities. Part 1 also records occupied-port/zero-request cases. Final disposable cleanup pending. |
+| CR-06 | frontend package.json/package-lock.json, Oxlint tooling, Dockerfile | Final clean strict local and uncached Node 24 frontend-stage installs passed, with unchanged manifests/base digest, tools/browser passes and zero-advisory audit. |
+| CR-07 | page, LoginForm, api and KanbanBoard lifecycle | page/LoginForm/api/BoardLifecycle units and auth.spec.ts/reliability.spec.ts pass server/network/401 and obsolete-response cases. |
+| CR-08 | backend/app/models.py | test_board.py invalid-board parameter cases and test_ai.py::test_card_column_collision_from_model_is_not_saved passed; stored data unchanged. |
+| CR-09 | KanbanBoard/Card and keyboardCoordinates.ts | Eleven coordinate units and 12 keyboard browser cases passed: reorder/populated/empty/scroll/cancel/nested controls, persistence, focus and locks. |
+| CR-10 | backend/app/text_policy.py/main.py | test_ai.py reply-policy cases and test_no_emojis.py passed; assistant-only stripping preserves permitted user/card content. |
+| CR-11 | backend/app/ai.py prompt | test_final_card_prompt_and_deletion_persist/test_ordinary_deletion_preserves_unrelated_cards passed; optional live scenario skipped. |
+| CR-12 | backend/app/ai.py get_client | test_unconfigured_client_fails_before_sdk_construction, friendly-chat and board/auth cases passed with missing/empty key and dummy fallback; setup missing-key probe passed. |
+| CR-13 | READMEs, DATABASE, FUTUREWORK, AGENTS and CLAUDE | Source reconciliation, nine-file link check, documented alternate-port setup/sign-in/save/reload, script parsing/stubs passed. |
+
+All 13 fixes now have acceptance evidence in the final source: local suites, final static-image browser checks, same-volume replacement comparison and uncached Node 24 frontend-stage installation passed. Exact disposable-resource cleanup remains open through [Part6_Integrated_Verification.md](Part6_Integrated_Verification.md). Docker lifecycle actions were user-operated; the agent's Docker calls were targeted read-only inspections after readiness. Earlier image results were not used to replace final-image checks.
+
+After synchronizing progress documentation, the repository character-policy test passed again (final-policy.xml); executable source remained unchanged from the tested snapshot. The sorted path/hash identity for its 70 non-documentation source files is DC1426E136EED4854201BB4AED96D959A97AFC4505039F7230F6410576C4345A, recorded in final-source-identity.json. Owned setup/E2E resources were cleaned up and the unrelated port-8000 listener remained present.
+
+Optional live AI: **SKIPPED**, not selected; five test_live_ cases deselected, provider keys blank. Native Mac/Linux: **UNAVAILABLE** on Windows; shell parsing/stubs do not establish native runtime. Windows console Ctrl+C cleanup remains unverified as recorded in Part 1. Concurrent-client overwrite and structurally valid but unintended AI changes remain accepted future-work limitations.
+
+### User-operated final build log diagnosis (12 October)
+
+The user reported errors in the supplied build command. `.cache/part6/evidence/docker-build.log` shows a completed Next.js 16.4.0 static build and completed image export, naming and unpacking to pm-app-part6-manual-20261012:latest. Build reference: docker-desktop://dashboard/build/desktop-linux/desktop-linux/vo5c9glynmjd6l7lqvn8d5tlg. This build selected the docker driver, rather than the earlier docker-container driver. The user subsequently supplied image inspection: sha256:a81fdb6e05d1db0fd7db3a33a9e1b1286ffd2e3f1c5a2c8715f64fef5768a639, created 2026-10-12T14:03:48.4353204Z (16:03:48 Budapest). This matches the exported manifest-list digest. Disposable container startup/readiness and runtime checks remain pending; no Docker request was issued by the agent.
+
+The NativeCommandError wraps ordinary initial progress from Docker's stderr. Reproduced the same formatting using a harmless Python fixture under Windows PowerShell 5.1.19041.6456, with exit 0. Merging streams inside cmd.exe before Tee-Object produced clean complete text and preserved both successful exit 0 and deliberate failed exit 7. Logging commands and Docker troubleshooting guidance were corrected; maintained PowerShell 7 is preferred. Evidence: logging-verification.json and logging-direct/merged/failure.log. No Docker command was executed by the agent.
+
+The separate commit-information warning was diagnosed by running the exact Git work-tree probe as the user: Git rejected the sandbox-owned copied repository. It affects captured provenance; the successful build and recorded source hashes remain valid. No global Git trust setting was changed. Both the frontend strict npm install and backend locked uv install steps were CACHED, so fresh Node 24 installation/version evidence remains pending. Do not count this log as a fresh installation or as container-runtime verification.
+
+### Static container acceptance and prepared persistence check
+
+After the user supplied readiness, targeted read-only inspection confirmed container bb35085ed65278576010c938e3320faa5f4777952e17742e9143201405c3e484 uses the inspected final image a81fdb6e05d1db0fd7db3a33a9e1b1286ffd2e3f1c5a2c8715f64fef5768a639, publishes only 127.0.0.1:18084 -> 8000, mounts only pm-data-part6-manual-20261012 at /app/data, and has both provider keys blank. Container and volume were created at 14:11:13 UTC on 12 October; health returned ok. Evidence: container-inspection.json.
+
+All 42 static-container Chromium tests passed in 27.8 seconds, with zero failures, flaky results or skips. External mode used exact reset opt-in, created no local E2E database/server, and mocked every chat. The final static frontend, authentication, persistence lifecycle and keyboard workflows passed on the final image. Evidence: container-e2e.json/log and container-summary.json under .cache/part6/evidence/.
+
+Read-only before/after identity comparisons retained the normal pm-app container bb9e76c12a63d4fdb5e4a1dbc40beddf3107e6871fcd2fb7692ba9cdb4ee3f80, its image 727e6344c40af70e92142ca8f46532fcb279103b6bd4e90e182493b4058a901d, the pm-app tag and the original pm-data volume (created 10 October at 18:01:32 UTC), with unchanged mappings/mounts. Actual local development DB and independent sentinel-fixture hashes also remained unchanged. The normal app received no board tests. Evidence: normal-resources-before.json, normal-resources-after-browser.json and preserved-data-after-browser.json.
+
+After all reset-based tests, a separate UI probe renamed the backlog column to Part 6 replacement persistence and added card Part 6 volume sentinel bb35085e. Successful PUT, exact GET comparison and reload retention passed. The complete returned five-column/nine-card board is saved as persistence-board.json; its SHA-256 is E031739F026FE15D181D2084346905079106DF533D72928F2CA2397640E8EA30. Sentinel card id: card-dsnajrmv5c1guj. Evidence: persistence-prepared.json (14:13:37 UTC). No reset helper was used by this probe.
+
+The user can now replace only the first disposable container while retaining its test volume, using free default port 8080 (or 18085 if that port becomes occupied). The agent must compare the entire recorded board before any further reset helper. Replacement/default-port verification and cleanup remain pending. The final Node 24 clean-install evidence is also still pending because the first build reused its install layer; a frontend-stage-only uncached build will supply that evidence without replacing the tested runtime image or container.
+
+### Replacement-container persistence accepted
+
+The user stopped/removed only the first test container, confirmed port 8080 was free, and started the replacement with the same test volume. After the user supplied health ok, targeted read-only inspection confirmed replacement id 1ecd1daa79df2f8bb363a5e5b0d4d623b8ccc83e509055173be4b89b412b087b, created 2026-10-12T14:17:15.469323432Z, the same a81fdb6e05d1db0fd7db3a33a9e1b1286ffd2e3f1c5a2c8715f64fef5768a639 runtime image, loopback binding 127.0.0.1:8080 -> 8000, blank provider keys, and the same pm-data-part6-manual-20261012 volume created at 14:11:13 UTC. Evidence: replacement-inspection.json.
+
+Sign-in succeeded and the complete GET board exactly matched persistence-board.json before any reset helper. The unique card and renamed column were visible and survived reload; comparison made zero board PUTs. The original five columns, all nine cards, titles/details and placement/order were preserved. Both custom 18084 and default 8080 publishing have now been inspected on separately created disposable containers. Evidence: persistence-comparison.json. Normal app/image/volume identities and local development/independent fixture hashes remain unchanged (normal-resources-after-replacement.json, preserved-data-after-replacement.json, replacement-summary.json).
+
+Persistence is complete. Fresh Node 24 frontend-stage install evidence and exact disposable-resource cleanup remain pending. The separate pm-app-part6-install-20261012:latest tag is unused; the stage-only build in the verification guide supplies the missing uncached install evidence without changing the runtime tag, replacement container or sentinel volume.
+
+### Fresh Node 24 installation accepted; cleanup pending
+
+The user completed the uncached frontend-stage-only build and supplied image inspection. Saved node24-install-build.log confirms Node 24.21.0/npm 11.19.0 and an uncached npm ci --strict-peer-deps --engine-strict: 159 packages installed, 160 audited, zero vulnerabilities, exit through a completed install step in 13.7 seconds. Next.js 16.4.0 compiled, passed TypeScript and exported all four static pages; the frontend build completed in 4.8 seconds. Base digest d6aa754f16b3197301076f047b5def2f02ea1dbbc2ca920407d46d7ec7f87b20 matches the runtime image's Node stage.
+
+Export, naming and unpacking completed for pm-app-part6-install-20261012:latest. Read-only inspection matched sha256:430d82a3c803a4a680ac734d287275f7742d58259b343f29db5f33368af78a12, created 2026-10-12T14:20:06.612373446Z. Build reference: docker-desktop://dashboard/build/desktop-linux/desktop-linux/pvyvnwu9l2r01odizoe2k9mmq. Evidence: node24-image-inspection.json and node24-install-summary.json. The known Git provenance warning recurred without an application/build failure; source hashes establish identity.
+
+Final manifest/lock/Dockerfile hashes match the tested snapshot and workspace, and all 70 non-documentation source files remain unchanged. The stage-only image supplies clean Node 24 installation/build evidence; it did not replace the runtime image, replacement container or sentinel volume. The final runtime image independently passed all 42 static tests and exact replacement persistence. All 13 findings now map to concrete final acceptance evidence. No reported npm advisory remains; no suppression or compatibility bypass was added. Cleanup is the only remaining Part 6 completion item.
+
+The final pre-cleanup comparison again confirmed unchanged normal pm-app container/image/tag and pm-data identities, plus unchanged actual development DB and independent sentinel hashes. Evidence: normal-resources-before-cleanup.json and preserved-data-before-cleanup.json. All local test servers/databases were already removed; user cleanup now targets only the replacement container, the Part 6 test volume and the two Part 6 test image tags.
 
 ---
 

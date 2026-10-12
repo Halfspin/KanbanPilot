@@ -1,30 +1,23 @@
 # Kanban Pilot
 
-✈️ Kanban Pilot
-
-Kanban Pilot is an AI-powered Kanban board that runs locally in docker. The app is designed for project managers who want to spend less time on admin and more time driving progress. Instead of manual clicking, dragging, and typing, you manage the board via a simple, intelligent chat agent.
-
-🌟 What can your Kanban Pilot do?
-
-• Manage workflow: Move cards seamlessly to Done, Archive, or other columns with a simple command.
-• Create tasks: Say "Create a user story for the login page," and the agent creates the card for you.
-• Delegate responsibility: Change task ownership by asking the agent to assign it to a team member.
-• Find information: Ask the agent to retrieve specific cards, blockers, or updates in seconds.
+A local Kanban board with sign-in, fixed renameable columns, card creation/editing/deletion, mouse and keyboard movement, and an AI chat sidebar. Chat can create, edit, move and delete cards.
 
 ## Run
 
-Requires Docker and a `.env` file in the project root containing `OPENROUTER_API_KEY`.
+Requires Docker. Create a root `.env` containing `OPENROUTER_API_KEY=<your key>` for OpenRouter chat, or `OPENROUTER_API_KEY=` for board-only use. Builds download packages and Google Fonts.
 
-```bash
-./scripts/start.sh      # Mac / Linux
-./scripts/stop.sh
-```
+From the project root:
 
 ```powershell
-.\scripts\start.ps1     # Windows
+.\scripts\start.ps1   # Windows
 .\scripts\stop.ps1
 ```
 
-Then open http://localhost:8080. Set the `PORT` environment variable to use a different host port.
+```sh
+./scripts/start.sh    # Mac / Linux
+./scripts/stop.sh
+```
 
-For Windows Docker hangs or startup errors, see [Docker troubleshooting](docs/Docker_Troubleshooting.md).
+Open [localhost:8080](http://localhost:8080) and sign in with **user / password**. Set `PORT` before starting to change the host port; publishing binds to `127.0.0.1`. Start replaces container `pm-app`; stop retains the database volume `pm-data`.
+
+See [development setup](frontend/README.md), [isolated verification](docs/Part6_Integrated_Verification.md) and [Docker troubleshooting](docs/Docker_Troubleshooting.md).

@@ -789,12 +789,18 @@ For each row, record the implementing files/change reference and the specific te
 
 Required unavailable checks remain unchecked with their reason; distinguish an implemented fix from an unverified platform/runtime case. Native Mac/Linux startup cannot be claimed verified from Windows parsing or shell syntax alone. Optional live checks have explicit status without making them a prerequisite for deterministic completion.
 
-- [ ] Final documentation matches implemented capabilities, routes, commands and data rules.
-- [ ] The final source snapshot passes the required backend/frontend/infrastructure/browser checks.
-- [ ] The final static image works on loopback and preserves a board across replacement test containers sharing only a test volume.
-- [ ] All 13 findings have concrete implemented changes and acceptance evidence, or remain explicitly open.
-- [ ] Remaining advisories, unavailable platforms/checks and optional provider results have accurate status.
+- [x] Final documentation matches implemented capabilities, routes, commands and data rules.
+- [x] The final source snapshot passes the required backend/frontend/infrastructure/browser checks.
+- [x] The final static image works on loopback and preserves a board across replacement test containers sharing only a test volume.
+- [x] All 13 findings have concrete implemented changes and acceptance evidence, or remain explicitly open.
+- [x] Remaining advisories, unavailable platforms/checks and optional provider results have accurate status.
 - [ ] Test-created resources are cleaned up and the developer's app/data are preserved.
-- [ ] `PLAN_V2.md` records final outcomes; historical documents are not used to imply new completion.
+- [x] `PLAN_V2.md` records final outcomes; historical documents are not used to imply new completion.
 
 Retain the accepted limits: other tabs/direct clients can overwrite whole boards, structurally valid AI output does not prove semantic intent preservation, and account/multi-board/offline-font/protocol changes remain future work. These planned sections complete the implementation design for Parts 1–6; they do not implement or certify the remediation.
+
+### Part 6 execution update (12 October 2026)
+
+Documentation and local integration are implemented. PLAN_V2.md records the final-source identity, 59 backend/85 unit/eight infrastructure/42 development-browser passes, lint/types/build, clean install, zero-advisory audit, script stubs and documented alternate-port setup. The default API port is occupied by an unrelated service and remains unavailable; the verified 18086 alternative is documented. Optional live checks are skipped and native Mac/Linux execution is unavailable. Git ownership and probe-URL failures were diagnosed and resolved in verification tooling without application workarounds.
+
+The final static image passed all 42 external browser tests in 27.8 seconds. Read-only inspection confirmed its image, loopback custom port, fresh test-only volume and blank keys. The user replaced the test container on default loopback port 8080 with the same image/volume. The entire five-column/nine-card sentinel board exactly matched before resets, with zero comparison PUTs, and survived reload. Normal resource identities and both local database hashes were unchanged. A separate uncached frontend-stage build passed strict installation on Node 24.21.0/npm 11.19.0 with zero reported vulnerabilities and successful Next static export; final manifests/base digest/source matched. All 13 findings have final acceptance evidence. Exact disposable-resource cleanup remains pending. Follow Part6_Integrated_Verification.md; the user runs Docker lifecycle commands manually. Parts 1-5 and their final application/tests are included in the isolated source. Neither the historical plan nor a previous image is used to claim Part 6 completion.

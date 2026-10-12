@@ -30,7 +30,7 @@ For the MVP, this will run locally (in a docker container)
 
 ## Starting Point
 
-A working MVP of the frontend has been built and is already in frontend. This is not yet designed for the Docker setup. It's a pure frontend-only demo.
+The MVP now has a Next.js static frontend, FastAPI authentication/board/chat routes and SQLite persistence in one Docker image. Parts 1-5 of PLAN_V2 address deployment/test isolation, save/authentication reliability, dependencies, AI validation and keyboard movement. Part 6 records documentation and integrated verification.
 
 ## Color Scheme
 
@@ -55,3 +55,4 @@ A working MVP of the frontend has been built and is already in frontend. This is
 
 All documents for planning and executing this project will be in the docs/ directory.
 Please review the docs/PLAN.md document before proceeding.
+Treat PLAN.md as historical design; use docs/PLAN_V2.md for the current remediation checklist and actual verification status.

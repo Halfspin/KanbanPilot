@@ -114,6 +114,23 @@ If the engine responds but a pull now returns a registry, DNS, proxy or authenti
 
 ## 5. Container missing, stopped, unhealthy or using an old image
 
+### Successful build shown as a PowerShell error
+
+Windows PowerShell 5.1 can format native stderr redirected through `2>&1 | Tee-Object` as `NativeCommandError`. Docker writes ordinary build progress to that stream. Check the actual build exit code and final export status before treating an error-shaped progress record as a failed build. Prefer a maintained PowerShell 7 release. [Microsoft native-command output](https://learn.microsoft.com/en-us/powershell/scripting/learn/shell/running-commands)
+
+For text logging across PowerShell versions, merge the native streams before the pipeline:
+
+```powershell
+cmd.exe /d /c "docker build --load --pull --progress=plain -t pm-app-part6-manual-20261012:latest .cache/part6/source 2>&1" | Tee-Object .cache/part6/evidence/docker-build.log
+if ($LASTEXITCODE -ne 0) { throw "Docker build failed" }
+```
+
+The Part 6 log on 12 October completed image export, naming and unpacking despite that progress record. A harmless fixture reproduced the Windows PowerShell 5.1 formatting with exit 0; the revised merge retained both streams without error wrapping and preserved a deliberate exit 7. Do not rerun a completed build just to remove this presentation issue.
+
+Its separate Git provenance warning was traced to the copied verification repository's sandbox ownership. No application build step failed; its source hashes remain recorded in the verification manifest. Avoid a blanket global safe.directory exception. Cached install steps do not supply fresh dependency-install evidence.
+
+### Container checks
+
 Once the engine is responsive, inspect the normal application:
 
 ```powershell
