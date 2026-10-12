@@ -286,28 +286,66 @@ The user supplied successful stop/remove output for `pm-app-part3-manual-2026101
 
 **Files:** `backend/app/models.py`, `backend/app/ai.py`, `backend/app/main.py`, one small shared character-policy helper if needed, `backend/tests/test_board.py`, `test_ai.py` and `test_no_emojis.py`.
 
-- [ ] Add a disjoint-id check to `BoardData.check_cards`: no card id may equal a column id. Reuse `AIBoard.to_board()`'s existing `BoardData` construction to enforce the same rule for AI responses.
-- [ ] Move the repository's existing prohibited-character definition into a small shared helper and use it in both the repository scan and runtime assistant reply stripping.
-- [ ] Sanitize only assistant replies before returning them. Preserve ordinary text, user messages, card titles and details; use escaped Unicode code points in test source.
-- [ ] Replace the blanket prohibition on empty `cards` with instructions to preserve cards the user did not request deleting. Explicitly allow zero cards after deleting the final card while retaining the fixed columns and empty `cardIds`.
-- [ ] Preserve the current provider exclusion unless new evidence establishes a reason to change it.
-- [ ] Check `OPENROUTER_API_KEY` for missing or empty values before constructing the SDK client; raise `ValueError("OPENROUTER_API_KEY is not set")` and pass only a verified explicit key to `OpenAI`.
-- [ ] Use the existing route catch/logging and friendly `board: null` response for configuration failure. Keep non-AI board/auth workflows available. Do not introduce an application-wide startup failure or a broad exception catch.
+- [x] Add a disjoint-id check to `BoardData.check_cards`: no card id may equal a column id. Reuse `AIBoard.to_board()`'s existing `BoardData` construction to enforce the same rule for AI responses.
+- [x] Move the repository's existing prohibited-character definition into a small shared helper and use it in both the repository scan and runtime assistant reply stripping.
+- [x] Sanitize only assistant replies before returning them. Preserve ordinary text, user messages, card titles and details; use escaped Unicode code points in test source.
+- [x] Replace the blanket prohibition on empty `cards` with instructions to preserve cards the user did not request deleting. Explicitly allow zero cards after deleting the final card while retaining the fixed columns and empty `cardIds`.
+- [x] Preserve the current provider exclusion unless new evidence establishes a reason to change it.
+- [x] Check `OPENROUTER_API_KEY` for missing or empty values before constructing the SDK client; raise `ValueError("OPENROUTER_API_KEY is not set")` and pass only a verified explicit key to `OpenAI`.
+- [x] Use the existing route catch/logging and friendly `board: null` response for configuration failure. Keep non-AI board/auth workflows available. Do not introduce an application-wide startup failure or a broad exception catch.
 
 **Tests:**
 
-- [ ] A colliding PUT returns 422 and leaves the stored board unchanged; valid ids still succeed.
-- [ ] Colliding mocked AI output produces the existing friendly failure and does not save a board.
-- [ ] Mocked prohibited assistant characters do not reach the client; normal reply text and permitted user/card content remain intact.
-- [ ] A mocked final-card deletion persists a valid empty board with all fixed columns retained; unrelated cards remain unchanged in ordinary deletion scenarios.
-- [ ] Missing and empty OpenRouter keys each produce the supported failure with a dummy `OPENAI_API_KEY` present. Assert the SDK client is not constructed, no provider request occurs and the board is unchanged.
-- [ ] Board/auth routes still work without AI configuration. Existing malformed-board and provider-error tests remain passing.
-- [ ] Run `uv run pytest -k "not test_live_"` from `backend/`, including the repository no-emoji test.
-- [ ] Record whether an optional `test_live_` final-card scenario was run or skipped; its result does not replace mocked regression coverage.
+- [x] A colliding PUT returns 422 and leaves the stored board unchanged; valid ids still succeed.
+- [x] Colliding mocked AI output produces the existing friendly failure and does not save a board.
+- [x] Mocked prohibited assistant characters do not reach the client; normal reply text and permitted user/card content remain intact.
+- [x] A mocked final-card deletion persists a valid empty board with all fixed columns retained; unrelated cards remain unchanged in ordinary deletion scenarios.
+- [x] Missing and empty OpenRouter keys each produce the supported failure with a dummy `OPENAI_API_KEY` present. Assert the SDK client is not constructed, no provider request occurs and the board is unchanged.
+- [x] Board/auth routes still work without AI configuration. Existing malformed-board and provider-error tests remain passing.
+- [x] Run `uv run pytest -k "not test_live_"` from `backend/`, including the repository no-emoji test.
+- [x] Record whether an optional `test_live_` final-card scenario was run or skipped; its result does not replace mocked regression coverage.
 
 **Success criteria:** both board input paths enforce id separation; assistant replies comply with the character policy without altering user content; deleting the final card is supported; absent AI configuration neither leaks a fallback credential nor prevents board use.
 
-- [ ] Required tests completed successfully; record optional live-test status separately below.
+- [x] Required tests completed successfully; record optional live-test status separately below.
+
+### Execution evidence (12 October 2026, Part 4 complete)
+
+Status: Part 4 complete. All required local and Linux-container checks passed; the user confirmed removal of the disposable test container, volume and matching image. The optional live-provider tests were not run. The chronological record below retains the earlier readiness milestones.
+
+Implementation started from commit `682f5508f158c8850d15feb41d769b5e03611a45` with a clean tracked working tree. The pre-existing untracked `.claude/` directory was preserved. No dependency, schema or frontend application change was needed.
+
+Root causes were confirmed in the current code and by failing regressions before implementation. The selected new cases initially produced 11 failures and two passes: PUT/AI id collisions were accepted, prohibited reply characters survived, the final-card prompt still forbade an empty list, and missing/empty keys did not fail before SDK construction. The final-card response itself already persisted correctly; the contradiction was in the prompt. The installed OpenAI 3.28.0 source also confirmed that `api_key=None` selects `OPENAI_API_KEY`.
+
+Implemented one card/column id intersection check in `BoardData`, the exact existing character ranges in `app/text_policy.py`, reply stripping only at the response boundary, corrected final-card instructions and the explicit OpenRouter-key guard. `AIBoard.to_board()` inherits the validator. Existing targeted catches, save ordering, model/provider routing and fixed-column checks are retained. User messages, conversation history, column titles, card titles/details and stored boards are not sanitized.
+
+| Check | Result |
+| --- | --- |
+| Focused board/AI/repository-policy tests | 51 passed, five live tests deselected. |
+| Full non-live backend suite | 59 passed, five live tests deselected in 7.12 seconds. |
+| Isolated development Chromium suite | 30 passed in 45.4 seconds; zero failures, skips or flaky results; all chat mocked. |
+| Owned browser database cleanup | `.cache/part4/e2e-temp/pm-e2e-3pwLZ8` removed after server teardown. |
+| Repository policy and diff whitespace | Passed, including final execution and manual-verification documentation. |
+| Optional live final-card test | Added as `test_live_delete_final_card`; not run. No provider call or real key loaded. |
+| Fresh Linux static-container API checks | Six passed on Python 3.13.16; id rejection, unchanged data, empty-board persistence, missing-key failure and board/auth availability. |
+| Static-container Chromium suite | 30 passed in 18.8 seconds; zero failures, skips or flaky results; all browser chat mocked. |
+
+Backend tests ran from backend with `uv run --locked --no-env-file pytest -q -p no:cacheprovider -k "not test_live_"`, an ignored owned basetemp and XML report. Both inherited provider keys were emptied. Local Python was 3.14.6, FastAPI 0.143.0, Pydantic 2.14.0, OpenAI 3.28.0 and pytest 9.1.1. The Docker runtime remains Python 3.13; Linux verification is separate. Manifests/locks remain unchanged, so Part 3's frontend tool and dependency evidence remains applicable. Evidence: `.cache/part4/red.xml`, `focused.xml`, `backend.xml` and `development-e2e/results.json`.
+
+Follow [Part4_Docker_Verification.md](Part4_Docker_Verification.md) for fresh test-image build, startup, inspection, API/browser verification and cleanup. No Docker command was issued by the agent during local implementation.
+
+The user supplied image inspection for `pm-app-part4-manual-20261012:latest`: `sha256:bf7d07dfd47dcaac2ab168c3773415ca6ed24489731941b28d0589461ffe55fd`, created on 12 October at 12:17:01 UTC / 14:17:01 Budapest time. This confirms the test tag exists; the build log was not supplied. Disposable container startup and the Python 3.13 runtime/API/browser checks remain pending. The agent issued no Docker request.
+
+- [x] Fresh disposable Docker image passes the API and complete mocked browser checks.
+- [x] User confirms removal of the Part 4 test container, volume and image.
+
+The user started container `691c37a22d4e126dc6adac29d699076f7a40213c3a1ee1e44334b00205b1689b`, supplied health `status: ok` and reported Python 3.13.16. Read-only inspection matched the exact image ID above, `127.0.0.1:18084 -> 8000/tcp`, only `pm-data-part4-manual-20261012:/app/data`, and empty OpenRouter/OpenAI key overrides. Container and volume were freshly created at 14:18:54 Budapest time on 12 October.
+
+Six API checks passed against that verified disposable instance: signed-in board/auth workflows without AI configuration; colliding PUT 422 with unchanged stored data; valid distinct-id persistence preserving permitted user text; supported empty-key chat failure with unchanged board; empty-board persistence retaining all fixed columns; and restoration of the original disposable board followed by successful logout. Saved container logs confirmed the deliberate chat request reached `ValueError: OPENROUTER_API_KEY is not set`. Local constructor spies separately establish no SDK construction for missing/empty keys with a fallback key present.
+
+At 14:21 Budapest time, `npm run test:e2e -- --reporter=line,json --output=F:\AIProjects\vibe\pm\.cache\part4\docker-e2e\artifacts` passed all 30 Chromium tests in 18.8 seconds with exact external reset opt-in. There were no failures, skips or flaky results. All browser chat calls were mocked; no live provider call was made. External mode created no development servers or local E2E database, and the normal app/data resources were not test targets. Evidence: `.cache/part4/docker-e2e/inspection.json`, `api-results.json`, `results.json` and `configuration-guard.log`.
+
+All required checks and Part 4 success criteria passed. The user subsequently supplied successful output for stopping/removing `pm-app-part4-manual-20261012`, removing `pm-data-part4-manual-20261012`, and untagging/deleting the tested image `sha256:bf7d07dfd47dcaac2ab168c3773415ca6ed24489731941b28d0589461ffe55fd`. Cleanup is recorded from that confirmation; no further Docker request was issued. Part 4 is complete and Part 5 has not been started. Backend/database reference-document updates remain assigned to Part 6. The agent performed only read-only Docker inspection/log reads and API/browser verification after readiness; no Docker lifecycle action was issued. Normal application deployment remains a separate manual step.
 
 ---
 

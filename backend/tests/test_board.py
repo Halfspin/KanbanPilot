@@ -124,6 +124,11 @@ def break_card_key_mismatch(board):
     board["cards"]["card-1"]["id"] = "card-other"
 
 
+def break_card_column_collision(board):
+    board["cards"]["col-backlog"] = {"id": "col-backlog", "title": "Collision", "details": ""}
+    column(board, "col-discovery")["cardIds"].append("col-backlog")
+
+
 def break_column_removed(board):
     board["columns"].pop()
 
@@ -144,6 +149,7 @@ def break_columns_reordered(board):
         break_card_in_two_columns,
         break_orphan_card,
         break_card_key_mismatch,
+        break_card_column_collision,
         break_column_removed,
         break_column_added,
         break_columns_reordered,

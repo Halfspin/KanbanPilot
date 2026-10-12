@@ -16,8 +16,10 @@ Respond with JSON matching the schema:
   or rename columns; otherwise null.
 
 Rules for "board":
-- Write out the whole board: every column and every card with its full id, title and details.
-  Never abbreviate, never use "..." or placeholders, and never return an empty "cards" list.
+- Write out the whole board: every column and every card that should remain, with its full id, title and details.
+  Never abbreviate, never use "..." or placeholders. Never omit cards the user did not ask to delete.
+- When deleting the final card, return an empty "cards" list and keep all columns with the same
+  ids, order and titles and empty "cardIds" lists.
 - Keep every column, with the same ids and in the same order. Change a column title only when asked.
 - Every card appears exactly once in "cards" and exactly once in one column's "cardIds".
 - Keep the ids of existing cards. Give each new card a new unique id such as "card-<random letters>".
@@ -29,7 +31,10 @@ Current board:
 
 
 def get_client() -> OpenAI:
-    return OpenAI(base_url=BASE_URL, api_key=os.environ["OPENROUTER_API_KEY"])
+    key = os.environ.get("OPENROUTER_API_KEY")
+    if not key:
+        raise ValueError("OPENROUTER_API_KEY is not set")
+    return OpenAI(base_url=BASE_URL, api_key=key)
 
 
 def chat(board: BoardData, history: list[dict], message: str) -> ChatResult:

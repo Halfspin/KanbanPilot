@@ -473,7 +473,7 @@ Local checks, the Node 24 Docker installation/build and all 30 static-container 
 
 ## Part 4: Backend validation and AI response rules
 
-Prepared on 11 October 2026. Status: proposed implementation; no backend changes or provider calls have been performed for this section.
+Prepared on 11 October 2026. Execution update, 12 October: Part 4 complete. All planned application changes and deterministic regressions are implemented. Focused backend checks passed 51 tests, the full non-live suite passed 59 tests and isolated development E2E passed all 30 tests. Fresh Python 3.13.16 Docker verification passed six API checks and all 30 static-container browser tests. The user confirmed removal of the disposable container, volume and tested image. The optional live final-card regression was added but not run; no provider requests were made. See Part 4's execution record in [PLAN_V2.md](PLAN_V2.md) and [Part4_Docker_Verification.md](Part4_Docker_Verification.md). The design below records the implementation approach.
 
 This follows Part 4 of [PLAN_V2.md](PLAN_V2.md) and Batch 4 of [Implementation_Strategy.md](Implementation_Strategy.md), addressing CR-08, CR-10, CR-11 and CR-12 in [Code_Review.md](Code_Review.md).
 
@@ -580,14 +580,14 @@ uv run pytest -k "not test_live_"
 
 Do not load `.env` for deterministic checks. A live final-card scenario, if deliberately selected later, must be named `test_live_...`, use temporary data and have its provider result recorded separately as passed/failed/skipped. An optional live result cannot replace these mocked regressions.
 
-- [ ] Both board input paths reject colliding ids and preserve prior stored data.
-- [ ] One shared character policy protects assistant replies without changing user/card content.
-- [ ] The prompt permits final-card deletion and a valid empty board persists with fixed columns.
-- [ ] Missing/empty OpenRouter configuration fails before client construction, including with a fallback key present.
-- [ ] Board/auth operations and existing targeted failure paths remain working.
-- [ ] Non-live test results and optional live status are recorded under Part 4 in `PLAN_V2.md`.
+- [x] Both board input paths reject colliding ids and preserve prior stored data.
+- [x] One shared character policy protects assistant replies without changing user/card content.
+- [x] The prompt permits final-card deletion and a valid empty board persists with fixed columns.
+- [x] Missing/empty OpenRouter configuration fails before client construction, including with a fallback key present.
+- [x] Board/auth operations and existing targeted failure paths remain working.
+- [x] Non-live test results and optional live status are recorded under Part 4 in `PLAN_V2.md`.
 
-This section describes the proposed fixes and tests; it does not claim provider compliance or completed backend remediation.
+Local implementation, deterministic checks and fresh Linux container integration passed. The user confirmed disposable-resource cleanup; Part 4 is complete. Mocked prompt/persistence checks do not establish live-model compliance; the optional live final-card scenario was not run.
 
 ---
 

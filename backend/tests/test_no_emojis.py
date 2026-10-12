@@ -1,9 +1,9 @@
-import re
 import subprocess
 from pathlib import Path
 
+from app.text_policy import PROHIBITED_CHARACTERS
+
 ROOT = Path(__file__).resolve().parents[2]
-EMOJI = re.compile(r"[\U0001F000-\U0001FAFF\u2600-\u27BF\u2B00-\u2BFF\uFE0F]")
 BINARY = {".ico", ".png", ".jpg", ".jpeg", ".gif", ".webp", ".woff", ".woff2"}
 
 
@@ -22,5 +22,5 @@ def test_no_emojis_outside_ui_and_readme():
         if allowed(path) or Path(path).suffix in BINARY or not (ROOT / path).is_file():
             continue
         text = (ROOT / path).read_text(encoding="utf-8", errors="ignore")
-        hits += [f"{path}:{n}" for n, line in enumerate(text.splitlines(), 1) if EMOJI.search(line)]
+        hits += [f"{path}:{n}" for n, line in enumerate(text.splitlines(), 1) if PROHIBITED_CHARACTERS.search(line)]
     assert hits == [], f"Emojis found (not allowed here, see AGENTS.md): {hits}"

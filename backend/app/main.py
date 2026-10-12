@@ -11,6 +11,7 @@ from starlette.middleware.sessions import SessionMiddleware
 
 from app import ai, db
 from app.models import BoardData
+from app.text_policy import strip_assistant_reply
 
 logger = logging.getLogger(__name__)
 
@@ -107,7 +108,7 @@ def chat(request: ChatRequest, user_id: int = Depends(current_user_id)):
         return {"reply": "Sorry, something went wrong and the board was not changed. Please try again.", "board": None}
     if board:
         db.save_board(user_id, board)
-    return {"reply": result.reply, "board": board}
+    return {"reply": strip_assistant_reply(result.reply), "board": board}
 
 
 app.mount("/", StaticFiles(directory=STATIC_DIR, html=True, check_dir=False), name="static")

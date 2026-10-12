@@ -26,6 +26,8 @@ class BoardData(BaseModel):
             raise ValueError("Every card must be in exactly one column")
         if any(key != card.id for key, card in self.cards.items()):
             raise ValueError("Card keys must match card ids")
+        if set(self.cards) & {column.id for column in self.columns}:
+            raise ValueError("Card ids must not match column ids")
         return self
 
 
