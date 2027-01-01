@@ -1,4 +1,4 @@
-# Kanban Pilot
+# Kanban Pilot V2.0
 
 A local Kanban board with sign-in, fixed renameable columns, card creation/editing/deletion, mouse and keyboard movement, and an AI chat sidebar. Chat can create, edit, move and delete cards.
 
